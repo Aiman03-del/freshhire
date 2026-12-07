@@ -6,6 +6,28 @@ export const metadata: Metadata = {
   description:
     "FreshHire is a job board only for freshers: junior remote jobs and internships, worldwide. Learn why it exists and where the jobs come from.",
   alternates: { canonical: SITE_URL + "/about" },
+  openGraph: {
+    title: "About — FreshHire",
+    description:
+      "FreshHire is a job board only for freshers: junior remote jobs and internships, worldwide.",
+    url: SITE_URL + "/about",
+    type: "website",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "FreshHire — Your first job starts here.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About — FreshHire",
+    description:
+      "FreshHire is a job board only for freshers: junior remote jobs and internships, worldwide.",
+    images: ["/og.png"],
+  },
 };
 
 export default function AboutPage() {

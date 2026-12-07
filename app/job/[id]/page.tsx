@@ -21,7 +21,26 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: `${SITE_URL}/job/${job.id}` },
-    openGraph: { title, description, url: `${SITE_URL}/job/${job.id}`, type: "article" },
+    openGraph: {
+      title,
+      description,
+      url: `${SITE_URL}/job/${job.id}`,
+      type: "article",
+      images: [
+        {
+          url: "/og.png",
+          width: 1200,
+          height: 630,
+          alt: "FreshHire — Your first job starts here.",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/og.png"],
+    },
   };
 }
 
