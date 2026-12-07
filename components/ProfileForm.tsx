@@ -6,39 +6,26 @@ import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
 import { parseCv } from "@/lib/parseCv";
+import { cvViewHref } from "@/lib/cvStore";
 import {
   completionPercent,
   missingSlots,
   type ProfileRow,
 } from "@/lib/profileCompletion";
 
-async function uploadToCloudinary(
-  file: File,
-  folder: "freshhire/avatars" | "freshhire/cv",
-  token: string
-): Promise<string> {
-  const kind = folder === "freshhire/cv" ? "cv" : "avatar";
-  // Client-side type/size checks (M2). Cloudinary enforces the signed
-  // allowed_formats server-side; size has no signed parameter, so this
-  // check is the only size gate. NOTE: do NOT send resource_type in the
-  // form body — it travels in the endpoint URL and Cloudinary excludes
-  // it from the signature; sending it breaks nothing but is not part of
-  // the signed request.
-  if (kind === "avatar") {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      throw new Error("Photo must be a JPG, PNG or WebP image.");
-    }
-    if (file.size > 2 * 1024 * 1024) throw new Error("Photo must be under 2 MB.");
-  } else {
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      throw new Error("CV must be a PDF file.");
-    }
-    if (file.size > 5 * 1024 * 1024) throw new Error("CV must be under 5 MB.");
+// Avatar upload still goes to Cloudinary (JPGs deliver fine there).
+// CVs upload to Supabase Storage via /api/cv/upload instead — Cloudinary's
+// free plan blocks original-PDF delivery, so a Cloudinary CV could never
+// be viewed. See lib/cvStore.ts.
+async function uploadToCloudinary(file: File, token: string): Promise<string> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Photo must be a JPG, PNG or WebP image.");
   }
+  if (file.size > 2 * 1024 * 1024) throw new Error("Photo must be under 2 MB.");
   const signRes = await fetch("/api/cloudinary/sign", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ kind }),
+    body: JSON.stringify({ kind: "avatar" }),
   });
   if (!signRes.ok) throw new Error("Could not prepare upload. Try again.");
   const { cloudName, apiKey, timestamp, signature, resource_type, allowed_formats } =
@@ -50,7 +37,7 @@ async function uploadToCloudinary(
   form.append("api_key", apiKey);
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
-  form.append("folder", folder);
+  form.append("folder", "freshhire/avatars");
   form.append("allowed_formats", allowed_formats);
   const upRes = await fetch(endpoint, { method: "POST", body: form });
   if (!upRes.ok) {
@@ -62,6 +49,27 @@ async function uploadToCloudinary(
   }
   const json = await upRes.json();
   return json.secure_url as string;
+}
+
+// CV upload goes to Supabase Storage (private bucket). Returns the storage
+// path (e.g. "cvs/<userId>/<uuid>.pdf"), which is what gets stored in
+// profiles.cv_url and opened through /api/cv. Client-side type/size
+// checks (M2); the server re-checks type, size and the %PDF- magic bytes.
+async function uploadCv(file: File, token: string): Promise<string> {
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    throw new Error("CV must be a PDF file.");
+  }
+  if (file.size > 5 * 1024 * 1024) throw new Error("CV must be under 5 MB.");
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/cv/upload", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error ?? "Upload failed. Try again.");
+  return json.path as string;
 }
 
 export default function ProfileForm() {
@@ -209,11 +217,7 @@ export default function ProfileForm() {
       const { data } = await getSupabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Log in again and try.");
-      const url = await uploadToCloudinary(
-        file,
-        kind === "avatar" ? "freshhire/avatars" : "freshhire/cv",
-        token
-      );
+      const url = kind === "cv" ? await uploadCv(file, token) : await uploadToCloudinary(file, token);
       if (kind === "avatar") {
         setAvatarUrl(url);
         toast("Photo uploaded — press Save profile.");
@@ -297,7 +301,7 @@ export default function ProfileForm() {
               {uploading === "cv" ? "Uploading…" : cvUrl ? "Replace CV" : "Upload CV"}
             </button>
             {cvUrl && (
-              <a href={cvUrl} target="_blank" rel="noopener noreferrer">
+              <a href={cvViewHref(cvUrl)} target="_blank" rel="noopener noreferrer">
                 View uploaded CV
               </a>
             )}
@@ -319,8 +323,9 @@ export default function ProfileForm() {
         </button>
       </form>
       <p className="auth-note">
-        Signed in as <b>{user.email}</b>. Your photo and CV are stored on
-        Cloudinary (free tier); only the links are kept in FreshHire.
+        Signed in as <b>{user.email}</b>. Your photo is stored on Cloudinary;
+        your CV is stored on FreshHire itself and only you (and employers you
+        apply to) can open it.
       </p>
     </div>
   );

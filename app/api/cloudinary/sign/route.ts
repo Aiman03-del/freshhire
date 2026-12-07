@@ -14,12 +14,9 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 // The browser still sends resource_type only via the endpoint URL
 // (.../v1_1/<cloud>/<resource_type>/upload), never in the signed string
 // or the form body.
-// CVs upload as resource_type "image", not "raw": on Cloudinary's free
-// plan a raw PDF is stored fine but its delivery URL returns 401
-// "deny or ACL failure" (PDF/archive restrictions on free plans), so a
-// stored raw CV can never be viewed. A PDF uploaded as image type
-// delivers inline in the browser. allowed_formats=pdf is still enforced
-// server-side via the signature, so only PDFs can be uploaded as CVs.
+// AVATARS ONLY now: CVs moved to Supabase Storage (/api/cv/upload) on
+// Dec 7 2026 because Cloudinary's free plan blocks original-PDF
+// delivery — a Cloudinary-stored CV could be uploaded but never viewed.
 // File size has no signed parameter, so it is validated in the client
 // before uploading.
 export const dynamic = "force-dynamic";
@@ -30,12 +27,6 @@ const KINDS = {
     resource_type: "image",
     allowed_formats: "jpg,jpeg,png,webp",
     maxBytes: 2 * 1024 * 1024,
-  },
-  cv: {
-    folder: "freshhire/cv",
-    resource_type: "image",
-    allowed_formats: "pdf",
-    maxBytes: 5 * 1024 * 1024,
   },
 } as const;
 
@@ -60,9 +51,11 @@ export async function POST(req: Request) {
   }
 
   const body = (await req.json().catch(() => null)) as { kind?: string; folder?: string } | null;
-  const kind =
-    body?.kind === "cv" ? "cv" : body?.kind === "avatar" ? "avatar" : body?.folder === "freshhire/cv" ? "cv" : "avatar";
-  const cfg = KINDS[kind];
+  // CVs no longer upload through Cloudinary (see header comment).
+  if (body?.kind === "cv" || body?.folder === "freshhire/cv") {
+    return NextResponse.json({ error: "CVs upload through /api/cv/upload now." }, { status: 400 });
+  }
+  const cfg = KINDS.avatar;
   const timestamp = Math.floor(Date.now() / 1000);
   // Cloudinary signs sorted key=value pairs, then the secret, SHA-1.
   // resource_type is EXCLUDED by Cloudinary's rule (it travels in the

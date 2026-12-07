@@ -4,25 +4,29 @@ import { sendApplicationEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/site";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { isLegacyCloudinaryCv, isStorageCvPath, storageCvOwner } from "@/lib/cvStore";
+import { cvEmailViewUrl } from "@/lib/cvToken";
 
 // Easy Apply: job seekers apply on FreshHire itself for jobs that have no
 // external apply link (apply_email only). The application is stored in the
 // `applications` table and emailed to the employer.
 export const dynamic = "force-dynamic";
 
-// A CV may only be the PDF the applicant uploaded on FreshHire itself
-// (Cloudinary). Anything else — javascript:, data:, another host — is a
+// A CV may only be the PDF the applicant uploaded on FreshHire itself.
+// Two forms exist: new Supabase Storage paths ("cvs/<userId>/<uuid>.pdf",
+// viewed through /api/cv) and legacy Cloudinary URLs (pre-Dec-7; those
+// PDFs can no longer be viewed, but already-stored applications keep
+// their value). Anything else — javascript:, data:, another host — is a
 // stored-XSS / phishing vector when the employer clicks "View CV".
-function validCvUrl(raw: string | null | undefined): string | null {
+// A storage path must belong to the applicant (folder == their user id).
+function validCvUrl(raw: string | null | undefined, userId: string): string | null {
   if (!raw) return null;
-  let u: URL;
-  try {
-    u = new URL(raw.trim());
-  } catch {
-    return "__invalid__";
+  const value = raw.trim();
+  if (isStorageCvPath(value)) {
+    return storageCvOwner(value) === userId ? value : "__invalid__";
   }
-  if (u.protocol !== "https:" || u.hostname !== "res.cloudinary.com") return "__invalid__";
-  return raw.trim();
+  if (isLegacyCloudinaryCv(value)) return value;
+  return "__invalid__";
 }
 
 async function getUser(req: Request) {
@@ -76,7 +80,7 @@ export async function POST(req: Request) {
   if (message && message.length > 2000) {
     return NextResponse.json({ error: "Message is too long (max 2000 characters)." }, { status: 400 });
   }
-  const cvUrl = validCvUrl(body.cv_url);
+  const cvUrl = validCvUrl(body.cv_url, user.id);
   if (cvUrl === "__invalid__") {
     return NextResponse.json({ error: "CV link is not valid." }, { status: 400 });
   }
@@ -117,12 +121,16 @@ export async function POST(req: Request) {
   if (insErr) return NextResponse.json({ error: "Could not send your application. Try again." }, { status: 500 });
   let emailSent = true;
   try {
+    // The employer gets a short-lived signed in-app link for Storage CVs
+    // (the stored value is a storage path, not a URL). Legacy Cloudinary
+    // links go through unchanged — they 401, the applicant must re-upload.
+    const emailCvUrl = cvUrl && isStorageCvPath(cvUrl) ? cvEmailViewUrl(cvUrl) : cvUrl;
     await sendApplicationEmail(job.apply_email, {
       jobTitle: job.title,
       company: job.company,
       applicantName: name,
       applicantEmail: email,
-      cvUrl,
+      cvUrl: emailCvUrl,
       message,
       jobUrl: `${SITE_URL}/job/posted-${jobId}`,
     });

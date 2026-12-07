@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
-import { isSafeHttpUrl } from "@/lib/jobs";
+import { cvViewHref, isLegacyCloudinaryCv, isStorageCvPath } from "@/lib/cvStore";
 
 interface PendingJob {
   id: string;
@@ -335,10 +335,10 @@ export default function AdminJobs() {
                         >
                           <b>{a.applicant_name}</b> ·{" "}
                           <a href={`mailto:${a.applicant_email}`}>{a.applicant_email}</a>
-                          {a.cv_url && isSafeHttpUrl(a.cv_url) && (
+                          {a.cv_url && (isStorageCvPath(a.cv_url) || isLegacyCloudinaryCv(a.cv_url)) && (
                             <>
                               {" · "}
-                              <a href={a.cv_url} target="_blank" rel="noopener noreferrer">
+                              <a href={cvViewHref(a.cv_url)} target="_blank" rel="noopener noreferrer">
                                 View CV
                               </a>
                             </>

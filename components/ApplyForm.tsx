@@ -6,6 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
 import Turnstile, { TURNSTILE_ENABLED } from "@/components/Turnstile";
+import { cvViewHref } from "@/lib/cvStore";
 
 interface Props {
   postedJobId: string;
@@ -13,41 +14,26 @@ interface Props {
   company: string;
 }
 
+// CV upload goes to Supabase Storage via /api/cv/upload (see ProfileForm).
+// Returns the storage path (e.g. "cvs/<userId>/<uuid>.pdf"). Cloudinary
+// is not used for CVs: its free plan blocks original-PDF delivery.
 async function uploadCv(file: File, token: string): Promise<string> {
-  // Client-side type/size checks (M2). Cloudinary enforces the signed
-  // allowed_formats server-side.
+  // Client-side type/size checks (M2). The server re-checks type, size
+  // and the %PDF- magic bytes.
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
     throw new Error("CV must be a PDF file.");
   }
   if (file.size > 5 * 1024 * 1024) throw new Error("CV must be under 5 MB.");
-  const signRes = await fetch("/api/cloudinary/sign", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ kind: "cv" }),
-  });
-  if (!signRes.ok) throw new Error("Could not prepare upload. Try again.");
-  const { cloudName, apiKey, timestamp, signature, folder, resource_type, allowed_formats } =
-    await signRes.json();
   const form = new FormData();
   form.append("file", file);
-  form.append("api_key", apiKey);
-  form.append("timestamp", String(timestamp));
-  form.append("signature", signature);
-  form.append("folder", folder);
-  form.append("allowed_formats", allowed_formats);
-  const upRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resource_type}/upload`, {
+  const res = await fetch("/api/cv/upload", {
     method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
-  if (!upRes.ok) {
-    // 401/403 means Cloudinary rejected the signature, not the file size.
-    if (upRes.status === 401 || upRes.status === 403) {
-      throw new Error("Upload was rejected. Try again.");
-    }
-    throw new Error("Upload failed. Try again.");
-  }
-  const up = await upRes.json();
-  return up.secure_url as string;
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error ?? "Upload failed. Try again.");
+  return json.path as string;
 }
 
 export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
@@ -247,7 +233,7 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
                   {cvUrl && !cvFile ? (
                     <span className="modal-cv-file">
                       Using the CV on your profile.{" "}
-                      <a href={cvUrl} target="_blank" rel="noopener noreferrer">
+                      <a href={cvViewHref(cvUrl)} target="_blank" rel="noopener noreferrer">
                         View CV
                       </a>
                     </span>
