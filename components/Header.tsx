@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Sprout, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 const LINKS = [
   { href: "/", label: "Jobs" },
@@ -22,7 +22,7 @@ export default function Header() {
       <div className="container site-header-inner">
         <Link href="/" className="brand" onClick={() => setOpen(false)}>
           <span className="brand-mark" aria-hidden="true">
-            <Sprout size={20} />
+            <img src="/logo-mark.png" alt="" width={34} height={22} style={{ display: "block" }} />
           </span>
           Fresh<em>Hire</em>
         </Link>

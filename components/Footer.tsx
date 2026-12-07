@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Sprout } from "lucide-react";
 import { SOURCES } from "@/lib/jobs";
 
 export default function Footer() {
@@ -11,7 +10,7 @@ export default function Footer() {
             <h3>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 <span className="brand-mark" aria-hidden="true">
-                  <Sprout size={18} />
+                  <img src="/logo-mark.png" alt="" width={30} height={19} style={{ display: "block" }} />
                 </span>
                 FreshHire
               </span>
