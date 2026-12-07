@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 
 const LINKS = [
   { href: "/", label: "Jobs" },
   { href: "/?type=Internship", label: "Internships" },
+  { href: "/saved", label: "Saved" },
   { href: "/about", label: "About" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
@@ -16,6 +18,7 @@ const LINKS = [
 export default function Header() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { user, loading, signOut } = useAuth();
 
   return (
     <header className="site-header">
@@ -41,9 +44,21 @@ export default function Header() {
 
         <div className="header-spacer" />
 
-        <Link href="/about" className="btn btn-outline btn-sm header-cta">
-          For freshers only
-        </Link>
+        {!loading &&
+          (user ? (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm header-cta"
+              onClick={() => signOut()}
+              title={user.email ?? "Log out"}
+            >
+              <LogOut size={15} /> Log out
+            </button>
+          ) : (
+            <Link href="/login" className="btn btn-outline btn-sm header-cta">
+              Log in
+            </Link>
+          ))}
 
         <button
           type="button"
