@@ -47,6 +47,22 @@ export async function generateMetadata({
   };
 }
 
+// Show the destination's own name instead of a generic word:
+// "micro1.ai" instead of "Website", "user/repo" instead of "GitHub".
+function siteLabel(raw: string, fallback: string): string {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.replace(/^www\./, "");
+    const path = u.pathname.replace(/^\/+|\/+$/g, "");
+    if (u.hostname.includes("github.com") || u.hostname.includes("linkedin.com")) {
+      return path || fallback;
+    }
+    return host || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default async function JobDetailPage({ params }: { params: { id: string } }) {
   const job = await getJobById(params.id);
   if (!job) notFound();
@@ -117,17 +133,17 @@ export default async function JobDetailPage({ params }: { params: { id: string }
             <span>About {job.company}:</span>
             {job.companyLinks.website && (
               <a href={job.companyLinks.website} target="_blank" rel="noopener noreferrer">
-                Website
+                {siteLabel(job.companyLinks.website, "Website")}
               </a>
             )}
             {job.companyLinks.github && (
               <a href={job.companyLinks.github} target="_blank" rel="noopener noreferrer">
-                GitHub
+                {siteLabel(job.companyLinks.github, "GitHub")}
               </a>
             )}
             {job.companyLinks.linkedin && (
               <a href={job.companyLinks.linkedin} target="_blank" rel="noopener noreferrer">
-                LinkedIn
+                {siteLabel(job.companyLinks.linkedin, "LinkedIn")}
               </a>
             )}
           </div>
