@@ -119,7 +119,14 @@ export default async function JobDetailPage({ params }: { params: { id: string }
           rel="noopener noreferrer"
           className="btn btn-primary"
         >
-          {job.url.startsWith("mailto:") ? "Apply by email" : `Apply on ${job.source}`} <ExternalLink size={16} />
+          {job.url.startsWith("mailto:")
+            ? "Apply by email"
+            // The application happens on the employer's own site, not on
+            // FreshHire — so name the employer, not the board.
+            : job.source === "FreshHire"
+              ? `Apply on ${job.company}`
+              : `Apply on ${job.source}`}{" "}
+          <ExternalLink size={16} />
         </a>
         <Link href="/" className="btn btn-outline">
           Browse more jobs
