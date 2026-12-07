@@ -28,13 +28,18 @@ async function requireAdmin(req: Request) {
 export async function GET(req: Request) {
   const admin = await requireAdmin(req);
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { data, error } = await admin
+  const { data: pending, error: errPending } = await admin
     .from("posted_jobs")
     .select("id, title, company, location, type, category, salary, description, apply_url, apply_email, status, created_at")
     .eq("status", "pending")
     .order("created_at", { ascending: true });
-  if (error) return NextResponse.json({ error: "Could not load jobs" }, { status: 500 });
-  return NextResponse.json({ jobs: data ?? [] });
+  const { data: live, error: errLive } = await admin
+    .from("posted_jobs")
+    .select("id, title, company, location, type, category, salary, description, apply_url, apply_email, status, created_at")
+    .eq("status", "approved")
+    .order("created_at", { ascending: false });
+  if (errPending || errLive) return NextResponse.json({ error: "Could not load jobs" }, { status: 500 });
+  return NextResponse.json({ jobs: pending ?? [], live: live ?? [] });
 }
 
 export async function POST(req: Request) {
@@ -53,4 +58,47 @@ export async function POST(req: Request) {
   revalidatePath("/sitemap.xml");
   revalidatePath(`/job/posted-${body.id}`);
   return NextResponse.json({ ok: true, status });
+}
+
+// Admin-only: fix a live job's apply link / description (e.g. point Apply at
+// the role's own page instead of a generic list). Service role, like approve.
+export async function PATCH(req: Request) {
+  const admin = await requireAdmin(req);
+  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await req.json().catch(() => null)) as { id?: string; apply_url?: string; description?: string } | null;
+  if (!body?.id) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  const updates: Record<string, string> = {};
+  if (typeof body.apply_url === "string") {
+    const u = body.apply_url.trim();
+    if (!/^https?:\/\//i.test(u)) {
+      return NextResponse.json({ error: "Apply link must start with http:// or https://" }, { status: 400 });
+    }
+    updates.apply_url = u;
+  }
+  if (typeof body.description === "string") {
+    const d = body.description.trim();
+    if (!d) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+    updates.description = d;
+  }
+  if (Object.keys(updates).length === 0) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  const { error } = await admin.from("posted_jobs").update(updates).eq("id", body.id);
+  if (error) return NextResponse.json({ error: "Could not update job" }, { status: 500 });
+  revalidatePath("/");
+  revalidatePath("/sitemap.xml");
+  revalidatePath(`/job/posted-${body.id}`);
+  return NextResponse.json({ ok: true });
+}
+
+// Admin-only: delete a posted job entirely.
+export async function DELETE(req: Request) {
+  const admin = await requireAdmin(req);
+  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await req.json().catch(() => null)) as { id?: string } | null;
+  if (!body?.id) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  const { error } = await admin.from("posted_jobs").delete().eq("id", body.id);
+  if (error) return NextResponse.json({ error: "Could not delete job" }, { status: 500 });
+  revalidatePath("/");
+  revalidatePath("/sitemap.xml");
+  revalidatePath(`/job/posted-${body.id}`);
+  return NextResponse.json({ ok: true });
 }
