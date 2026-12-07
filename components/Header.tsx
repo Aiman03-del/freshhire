@@ -3,27 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Bookmark, Briefcase, LogOut, Menu, Moon, Sun, User, X } from "lucide-react";
+import { Bell, Bookmark, Briefcase, LogOut, Menu, User, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { useThemeLanguage } from "@/components/ThemeLanguageProvider";
-import type { StringKey } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
 import { completionPercent } from "@/lib/profileCompletion";
 
-const PUBLIC_LINKS: { href: string; key: StringKey }[] = [
-  { href: "/", key: "navJobs" },
-  { href: "/?type=Internship", key: "navInternships" },
-  { href: "/post-a-job", key: "navPostJob" },
-  { href: "/about", key: "navAbout" },
-  { href: "/blog", key: "navBlog" },
-  { href: "/contact", key: "navContact" },
+const PUBLIC_LINKS: { href: string; label: string }[] = [
+  { href: "/", label: "Jobs" },
+  { href: "/?type=Internship", label: "Internships" },
+  { href: "/post-a-job", label: "Post a job" },
+  { href: "/about", label: "About" },
+  { href: "/blog", label: "Blog" },
+  { href: "/contact", label: "Contact" },
 ];
 
 // Shown only after log in — these pages need an account.
-const AUTH_LINKS: { href: string; key: StringKey }[] = [
-  { href: "/saved", key: "navSaved" },
-  { href: "/alerts", key: "navAlerts" },
-  { href: "/profile", key: "navProfile" },
+const AUTH_LINKS: { href: string; label: string }[] = [
+  { href: "/saved", label: "Saved" },
+  { href: "/alerts", label: "Job alerts" },
+  { href: "/profile", label: "Profile" },
 ];
 
 // Admin account (job approvals live at /admin). Whether the signed-in
@@ -40,7 +38,6 @@ export default function Header() {
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
-  const { theme, language, toggleTheme, setLanguage, t } = useThemeLanguage();
   const links = user ? [...PUBLIC_LINKS, ...AUTH_LINKS] : PUBLIC_LINKS;
 
   // Ask the server whether this user is the admin (see /api/me).
@@ -113,46 +110,16 @@ export default function Header() {
         <nav className="main-nav" aria-label="Main">
           {links.map((l) => (
             <Link
-              key={l.href + l.key}
+              key={l.href + l.label}
               href={l.href}
-              className={pathname === l.href && l.key !== "navInternships" ? "active" : ""}
+              className={pathname === l.href && l.label !== "Internships" ? "active" : ""}
             >
-              {t(l.key)}
+              {l.label}
             </Link>
           ))}
         </nav>
 
         <div className="header-spacer" />
-
-        <div className="header-controls">
-          <button
-            type="button"
-            className="header-icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? t("switchToLight") : t("switchToDark")}
-            title={theme === "dark" ? t("switchToLight") : t("switchToDark")}
-          >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <div className="lang-toggle" role="group" aria-label={t("languageLabel")}>
-            <button
-              type="button"
-              className={language === "en" ? "active" : ""}
-              aria-pressed={language === "en"}
-              onClick={() => setLanguage("en")}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              className={language === "bn" ? "active" : ""}
-              aria-pressed={language === "bn"}
-              onClick={() => setLanguage("bn")}
-            >
-              বাং
-            </button>
-          </div>
-        </div>
 
         {!loading &&
           (user ? (
@@ -183,26 +150,26 @@ export default function Header() {
                           <span style={{ width: `${percent}%` }} />
                         </span>
                         <span className="profile-dropdown-percent">
-                          {t("profileComplete", { percent })}
+                          Profile {percent}% complete
                         </span>
                       </>
                     )}
                   </div>
                   <Link href="/profile" role="menuitem" onClick={() => setMenuOpen(false)}>
-                    <User size={16} /> {t("myProfile")}
+                    <User size={16} /> My profile
                   </Link>
                   <Link href="/saved" role="menuitem" onClick={() => setMenuOpen(false)}>
-                    <Bookmark size={16} /> {t("savedJobs")}
+                    <Bookmark size={16} /> Saved jobs
                   </Link>
                   <Link href="/alerts" role="menuitem" onClick={() => setMenuOpen(false)}>
-                    <Bell size={16} /> {t("jobAlerts")}
+                    <Bell size={16} /> Job alerts
                   </Link>
                   <Link href="/post-a-job" role="menuitem" onClick={() => setMenuOpen(false)}>
-                    <Briefcase size={16} /> {t("navPostJob")}
+                    <Briefcase size={16} /> Post a job
                   </Link>
                   {isAdmin && (
                     <Link href="/admin" role="menuitem" onClick={() => setMenuOpen(false)}>
-                      <Briefcase size={16} /> {t("reviewJobs")}
+                      <Briefcase size={16} /> Review jobs
                     </Link>
                   )}
                   <button
@@ -214,21 +181,21 @@ export default function Header() {
                       signOut();
                     }}
                   >
-                    <LogOut size={16} /> {t("logout")}
+                    <LogOut size={16} /> Log out
                   </button>
                 </div>
               )}
             </div>
           ) : (
             <Link href="/login" className="btn btn-primary btn-sm header-cta">
-              {t("login")}
+              Log in
             </Link>
           ))}
 
         <button
           type="button"
           className="menu-btn"
-          aria-label={open ? t("closeMenu") : t("openMenu")}
+          aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
@@ -238,15 +205,15 @@ export default function Header() {
 
       <div className={`mobile-menu ${open ? "open" : ""}`}>
         {links.map((l) => (
-          <Link key={l.href + l.key} href={l.href} onClick={() => setOpen(false)}>
-            {t(l.key)}
+          <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)}>
+            {l.label}
           </Link>
         ))}
         {!loading &&
           (user ? (
             <>
               <Link href="/profile" onClick={() => setOpen(false)}>
-                {t("myProfile")}
+                My profile
               </Link>
               <button
                 type="button"
@@ -256,12 +223,12 @@ export default function Header() {
                   signOut();
                 }}
               >
-                <LogOut size={15} /> {t("logout")}
+                <LogOut size={15} /> Log out
               </button>
             </>
           ) : (
             <Link href="/login" className="mobile-login" onClick={() => setOpen(false)}>
-              {t("login")}
+              Log in
             </Link>
           ))}
       </div>
