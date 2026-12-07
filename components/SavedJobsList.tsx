@@ -29,8 +29,12 @@ export default function SavedJobsList() {
   }, [user]);
 
   async function remove(id: string) {
+    if (!user) return;
     setJobs((rows) => rows.filter((r) => r.id !== id));
-    await getSupabase().from("saved_jobs").delete().eq("id", id);
+    // Defense in depth (M4): scope the delete to this user's own rows, so
+    // a wrong id can never delete someone else's saved job even if RLS
+    // ever loosens.
+    await getSupabase().from("saved_jobs").delete().eq("id", id).eq("user_id", user.id);
   }
 
   if (loading || !loaded)

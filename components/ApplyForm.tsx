@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
+import Turnstile, { TURNSTILE_ENABLED } from "@/components/Turnstile";
 
 interface Props {
   postedJobId: string;
@@ -13,20 +14,29 @@ interface Props {
 }
 
 async function uploadCv(file: File, token: string): Promise<string> {
+  // Client-side type/size checks (M2). Cloudinary enforces the signed
+  // resource_type + allowed_formats server-side.
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    throw new Error("CV must be a PDF file.");
+  }
+  if (file.size > 5 * 1024 * 1024) throw new Error("CV must be under 5 MB.");
   const signRes = await fetch("/api/cloudinary/sign", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ folder: "freshhire/cv" }),
+    body: JSON.stringify({ kind: "cv" }),
   });
   if (!signRes.ok) throw new Error("Could not prepare upload. Try again.");
-  const { cloudName, apiKey, timestamp, signature, folder } = await signRes.json();
+  const { cloudName, apiKey, timestamp, signature, folder, resource_type, allowed_formats } =
+    await signRes.json();
   const form = new FormData();
   form.append("file", file);
   form.append("api_key", apiKey);
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
   form.append("folder", folder);
-  const upRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`, {
+  form.append("resource_type", resource_type);
+  form.append("allowed_formats", allowed_formats);
+  const upRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resource_type}/upload`, {
     method: "POST",
     body: form,
   });
@@ -48,6 +58,8 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -107,6 +119,10 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
       toast("Add your CV (PDF).", "error");
       return;
     }
+    if (TURNSTILE_ENABLED && !captchaToken) {
+      toast("Please complete the captcha check.", "error");
+      return;
+    }
     setBusy(true);
     try {
       const supabase = getSupabase();
@@ -128,6 +144,7 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
           email: email.trim(),
           cv_url: finalCv || null,
           message: message.trim() || null,
+          captchaToken,
         }),
       });
       const json = await res.json().catch(() => null);
@@ -135,6 +152,8 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
       toast("Application sent — the employer has your CV.");
       setStatus("applied");
       setSent(true);
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not send your application.", "error");
     } finally {
@@ -211,11 +230,11 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
                 <div className="modal-row">
                   <label>
                     <span>Your name</span>
-                    <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Aiman Uddin Siam" spellCheck={false} />
+                    <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} placeholder="Aiman Uddin Siam" spellCheck={false} />
                   </label>
                   <label>
                     <span>Email</span>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" spellCheck={false} />
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} placeholder="you@example.com" spellCheck={false} />
                   </label>
                 </div>
                 <div className="modal-cv">
@@ -252,11 +271,13 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
                   <span>Message to the employer (optional)</span>
                   <textarea
                     rows={3}
+                    maxLength={2000}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Why are you a good fit?"
                   />
                 </label>
+                <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} />
                 <button type="submit" className="btn btn-primary modal-submit" disabled={busy}>
                   {uploading ? "Uploading CV…" : busy ? "Sending…" : "Submit application"}
                 </button>

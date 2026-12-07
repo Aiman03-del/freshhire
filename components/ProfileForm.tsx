@@ -17,21 +17,39 @@ async function uploadToCloudinary(
   folder: "freshhire/avatars" | "freshhire/cv",
   token: string
 ): Promise<string> {
+  const kind = folder === "freshhire/cv" ? "cv" : "avatar";
+  // Client-side type/size checks (M2). Cloudinary enforces the signed
+  // resource_type + allowed_formats server-side; size has no signed
+  // parameter, so this check is the only size gate.
+  if (kind === "avatar") {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error("Photo must be a JPG, PNG or WebP image.");
+    }
+    if (file.size > 2 * 1024 * 1024) throw new Error("Photo must be under 2 MB.");
+  } else {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      throw new Error("CV must be a PDF file.");
+    }
+    if (file.size > 5 * 1024 * 1024) throw new Error("CV must be under 5 MB.");
+  }
   const signRes = await fetch("/api/cloudinary/sign", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ folder }),
+    body: JSON.stringify({ kind }),
   });
   if (!signRes.ok) throw new Error("Could not prepare upload. Try again.");
-  const { cloudName, apiKey, timestamp, signature } = await signRes.json();
-  const isImage = file.type.startsWith("image/");
-  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/${isImage ? "image" : "raw"}/upload`;
+  const { cloudName, apiKey, timestamp, signature, resource_type, allowed_formats } =
+    await signRes.json();
+  // The endpoint must match the signed resource_type.
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/${resource_type}/upload`;
   const form = new FormData();
   form.append("file", file);
   form.append("api_key", apiKey);
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
   form.append("folder", folder);
+  form.append("resource_type", resource_type);
+  form.append("allowed_formats", allowed_formats);
   const upRes = await fetch(endpoint, { method: "POST", body: form });
   if (!upRes.ok) throw new Error("Upload failed. Try a smaller file.");
   const json = await upRes.json();
@@ -116,6 +134,10 @@ export default function ProfileForm() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (cvLink.trim() && !/^https?:\/\//i.test(cvLink.trim())) {
+      toast("CV link must start with http:// or https://", "error");
+      return;
+    }
     setBusy(true);
     const { error } = await getSupabase()
       .from("profiles")
@@ -237,23 +259,23 @@ export default function ProfileForm() {
         </div>
         <label>
           Display name
-          <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Aiman Uddin Siam" />
+          <input type="text" maxLength={100} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Aiman Uddin Siam" />
         </label>
         <label>
           Headline
-          <input type="text" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Junior Frontend Developer (React • Next.js)" />
+          <input type="text" maxLength={200} value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Junior Frontend Developer (React • Next.js)" />
         </label>
         <label>
           Bio
-          <textarea rows={4} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A short intro about you — what you do, what you are looking for." />
+          <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="A short intro about you — what you do, what you are looking for." />
         </label>
         <label>
           Skills (comma separated)
-          <input type="text" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="React, Next.js, TypeScript" />
+          <input type="text" maxLength={500} value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="React, Next.js, TypeScript" />
         </label>
         <label>
           Location
-          <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Chattogram, Bangladesh" />
+          <input type="text" maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Chattogram, Bangladesh" />
         </label>
         <div>
           <label>CV file (PDF) — we fill your profile from it automatically</label>
@@ -282,7 +304,7 @@ export default function ProfileForm() {
         </div>
         <label>
           CV link (optional — e.g. Google Drive)
-          <input type="url" value={cvLink} onChange={(e) => setCvLink(e.target.value)} placeholder="https://drive.google.com/..." />
+          <input type="url" maxLength={2048} value={cvLink} onChange={(e) => setCvLink(e.target.value)} placeholder="https://drive.google.com/..." />
         </label>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? "Saving…" : "Save profile"}

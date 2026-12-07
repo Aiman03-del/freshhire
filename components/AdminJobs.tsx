@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
+import { isSafeHttpUrl } from "@/lib/jobs";
 
 interface PendingJob {
   id: string;
@@ -276,6 +277,7 @@ export default function AdminJobs() {
                   <span>Description</span>
                   <textarea
                     rows={4}
+                    maxLength={5000}
                     value={editDesc[job.id] ?? ""}
                     onChange={(e) => setEditDesc((m) => ({ ...m, [job.id]: e.target.value }))}
                   />
@@ -333,7 +335,7 @@ export default function AdminJobs() {
                         >
                           <b>{a.applicant_name}</b> ·{" "}
                           <a href={`mailto:${a.applicant_email}`}>{a.applicant_email}</a>
-                          {a.cv_url && (
+                          {a.cv_url && isSafeHttpUrl(a.cv_url) && (
                             <>
                               {" · "}
                               <a href={a.cv_url} target="_blank" rel="noopener noreferrer">

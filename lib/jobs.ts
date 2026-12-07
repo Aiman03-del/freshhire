@@ -121,27 +121,116 @@ function parseTags(raw: unknown): string[] {
   return [];
 }
 
+function decodeHtmlEntities(s: string): string {
+  let out = s || "";
+  for (let i = 0; i < 3; i++) {
+    const prev = out;
+    out = out
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => {
+        const c = parseInt(h, 16);
+        return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : "";
+      })
+      .replace(/&#(\d+);/g, (_, d) => {
+        const c = parseInt(d, 10);
+        return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : "";
+      })
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'");
+    if (out === prev) break;
+  }
+  return out;
+}
+
 export function stripHtml(html: string): string {
-  return (html || "")
+  // Decode FIRST, then strip tags: an encoded "&lt;img ...&gt;" must be
+  // treated as a tag and removed, never decoded into live markup later.
+  return decodeHtmlEntities(html || "")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/** Small sanitizer for description HTML from trusted job boards. */
+/** Escape plain text for safe insertion into HTML. */
+export function escapeHtmlText(s: string): string {
+  return (s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** True only for http(s) URLs — rejects javascript:, data:, mailto:, etc. */
+export function isSafeHttpUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+const ALLOWED_TAGS = new Set([
+  "p", "br", "strong", "em", "b", "i", "u", "ul", "ol", "li",
+  "a", "h2", "h3", "h4", "blockquote", "code", "pre", "span",
+]);
+
+/**
+ * Allowlist sanitizer for description HTML from job boards.
+ * Decodes entities first (so "&lt;img ...&gt;" becomes a tag and is then
+ * removed), keeps only safe tags, drops every attribute except a validated
+ * http(s)/mailto/# href on <a> — so all on* handlers, quoted, single-quoted
+ * or unquoted, are gone along with the attributes. Text is re-escaped, so
+ * running it twice changes nothing.
+ */
 export function sanitizeHtml(html: string): string {
-  let out = html || "";
-  out = out.replace(/<(script|style|iframe|form|object|embed|link|meta)[^>]*>[\s\S]*?<\/\1>/gi, "");
-  out = out.replace(/<(script|style|iframe|form|object|embed|link|meta)[^>]*\/?>/gi, "");
-  out = out.replace(/\s+on\w+="[^"]*"/gi, "");
-  out = out.replace(/\s+on\w+='[^']*'/gi, "");
-  out = out.replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"');
+  // Drop script/style blocks with their content — the code inside must
+  // never survive as page text.
+  const decoded = decodeHtmlEntities(html || "").replace(
+    /<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi,
+    ""
+  );
+  let out = "";
+  const re = /(<[^>]*>)|([^<]+)|(<)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(decoded)) !== null) {
+    if (m[2] !== undefined) {
+      out += escapeHtmlText(m[2]);
+      continue;
+    }
+    if (m[3] !== undefined) {
+      // A lone "<" with no tag after it — keep it as escaped text.
+      out += "&lt;";
+      continue;
+    }
+    const tag = m[1];
+    const nameMatch = /^<\/?([a-zA-Z][a-zA-Z0-9]*)/.exec(tag);
+    if (!nameMatch) {
+      // Not a real tag ("< 3", "< b and c >") — keep it as escaped text.
+      out += escapeHtmlText(tag);
+      continue;
+    }
+    const name = nameMatch[1].toLowerCase();
+    if (!ALLOWED_TAGS.has(name)) continue; // drops img/svg/video/script/...
+    if (/^<\s*\//.test(tag)) {
+      out += `</${name}>`;
+      continue;
+    }
+    if (name === "a") {
+      const hrefMatch = /href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag);
+      const href = hrefMatch ? (hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? "") : "";
+      const safe =
+        /^https?:\/\//i.test(href) || href.startsWith("mailto:") || href.startsWith("#");
+      out += safe && href ? `<a href="${escapeHtmlText(href)}">` : "<a>";
+      continue;
+    }
+    out += name === "br" ? "<br>" : `<${name}>`;
+  }
   return out;
 }
 

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Job, JobType } from "@/lib/jobs";
-import { sanitizeHtml, stripHtml } from "@/lib/jobs";
+import { escapeHtmlText, stripHtml } from "@/lib/jobs";
 
 export interface PostedJobRow {
   id: string;
@@ -50,12 +50,13 @@ function toJob(
     salary: row.salary,
     postedAt: row.created_at,
     url: row.apply_url || (row.apply_email ? `mailto:${row.apply_email}` : ""),
-    descriptionHtml: sanitizeHtml(
-      stripHtml(row.description)
-        .split(/\n+/)
-        .map((p) => `<p>${p}</p>`)
-        .join("")
-    ),
+    // Posted descriptions are plain text: escape them before wrapping in
+    // <p> tags. They never pass through an HTML sanitizer, so an encoded
+    // "&lt;img ...&gt;" can never become live markup (see H1).
+    descriptionHtml: stripHtml(row.description)
+      .split(/\n+/)
+      .map((p) => `<p>${escapeHtmlText(p)}</p>`)
+      .join(""),
     excerpt: stripHtml(row.description).slice(0, 180),
     tags: [],
     companyLinks: profile
@@ -66,6 +67,23 @@ function toJob(
         }
       : undefined,
   };
+}
+
+// Company links live on the poster's profile row. Profiles must NOT be
+// readable by anonymous users (H2: CV links + personal details), so this
+// lookup runs with the service role key — server-side only, this module is
+// only ever imported by server components. Only the four public company-link
+// columns are ever selected. If the service key is missing (local dev),
+// fall back to the anon client (company links will then be empty).
+function profilesClient(url: string, anonKey: string) {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = serviceKey || anonKey;
+  const noStoreFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    fetch(input, { ...init, cache: "no-store" });
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    global: { fetch: noStoreFetch },
+  });
 }
 
 /** Approved employer-posted jobs, newest first. Public read via RLS (status='approved'). */
@@ -84,7 +102,7 @@ export async function fetchPostedJobs(): Promise<Job[]> {
     if (error || !data) return [];
     const rows = data as PostedJobRow[];
     const userIds = [...new Set(rows.map((r) => r.user_id))];
-    const { data: profiles } = await client
+    const { data: profiles } = await profilesClient(url, anonKey)
       .from("profiles")
       .select("user_id, company_website, company_github, company_linkedin")
       .in("user_id", userIds);
@@ -111,7 +129,7 @@ export async function getPostedJobById(uuid: string): Promise<Job | null> {
       .maybeSingle();
     if (error || !data) return null;
     const row = data as PostedJobRow;
-    const { data: profile } = await client
+    const { data: profile } = await profilesClient(url, anonKey)
       .from("profiles")
       .select("company_website, company_github, company_linkedin")
       .eq("user_id", row.user_id)

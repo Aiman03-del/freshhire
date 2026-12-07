@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
+import Turnstile, { TURNSTILE_ENABLED } from "@/components/Turnstile";
 import { SITE_URL } from "@/lib/site";
 
 // Only allow in-site redirects after log in.
@@ -26,6 +27,8 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   // Already logged in and came from a protected page → go straight there.
   useEffect(() => {
@@ -59,12 +62,29 @@ export default function LoginForm() {
     try {
       const supabase = getSupabase();
       if (mode === "signup") {
+        // Mass account creation is the spam vector (M3): verify the
+        // Turnstile token server-side before creating the account. If the
+        // keys are not configured yet, verification is skipped.
+        if (TURNSTILE_ENABLED && !captchaToken) {
+          throw new Error("Please complete the captcha check.");
+        }
+        if (captchaToken) {
+          const vRes = await fetch("/api/turnstile/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: captchaToken }),
+          });
+          const vJson = await vRes.json().catch(() => null);
+          if (!vJson?.ok) throw new Error("Captcha check failed. Try again.");
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: `${SITE_URL}/login` },
         });
         if (error) throw error;
+        setCaptchaToken(null);
+        setCaptchaReset((n) => n + 1);
         toast(
           "Account created! Check your email and click the confirmation link, then log in here."
         );
@@ -168,6 +188,7 @@ export default function LoginForm() {
             </button>
           </span>
         </label>
+        {mode === "signup" && <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} />}
         <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
           {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
         </button>

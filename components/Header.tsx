@@ -24,8 +24,9 @@ const AUTH_LINKS = [
   { href: "/profile", label: "Profile" },
 ];
 
-// Admin account (job approvals live at /admin).
-const ADMIN_EMAIL = "aimanuddin003@gmail.com";
+// Admin account (job approvals live at /admin). Whether the signed-in
+// user is the admin is decided server-side via /api/me — the admin email
+// must never appear in client JavaScript (L3).
 
 export default function Header() {
   const [open, setOpen] = useState(false);
@@ -33,11 +34,29 @@ export default function Header() {
   const [percent, setPercent] = useState<number | null>(null);
   const [avatarUrl, setAvatarUrl] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
   const links = user ? [...PUBLIC_LINKS, ...AUTH_LINKS] : PUBLIC_LINKS;
-  const isAdmin = user?.email === ADMIN_EMAIL;
+
+  // Ask the server whether this user is the admin (see /api/me).
+  useEffect(() => {
+    if (!user) {
+      setIsAdmin(false);
+      return;
+    }
+    getSupabase()
+      .auth.getSession()
+      .then(({ data }) => {
+        const token = data.session?.access_token;
+        if (!token) return;
+        return fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
+      })
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((json) => setIsAdmin(Boolean(json?.isAdmin)))
+      .catch(() => setIsAdmin(false));
+  }, [user]);
 
   // Close the profile menu on outside click or Escape.
   useEffect(() => {

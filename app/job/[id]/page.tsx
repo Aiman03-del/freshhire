@@ -6,7 +6,7 @@ import JobCard from "@/components/JobCard";
 import SaveJobButton from "@/components/SaveJobButton";
 import ApplyForm from "@/components/ApplyForm";
 import ShareButtons from "@/components/ShareButtons";
-import { fetchAllJobs, getJobById, sanitizeHtml, timeAgo } from "@/lib/jobs";
+import { fetchAllJobs, getJobById, isSafeHttpUrl, sanitizeHtml, timeAgo } from "@/lib/jobs";
 import { buildJobPostingJsonLd } from "@/lib/jsonld";
 import { SITE_URL } from "@/lib/site";
 
@@ -115,19 +115,21 @@ export default async function JobDetailPage({ params }: { params: { id: string }
 
       <div className="detail-actions">
         {/* External apply: the button names where the application happens.
-            Email-only jobs use Easy Apply (a modal) instead of a mail link. */}
+            Email-only jobs use Easy Apply (a modal) instead of a mail link.
+            The apply URL is only rendered when it is a real http(s) link —
+            a javascript: URL must never become a clickable anchor (M1). */}
         {job.url.startsWith("mailto:") && job.id.startsWith("posted-") ? (
           <ApplyForm
             postedJobId={job.id.replace(/^posted-/, "")}
             jobTitle={job.title}
             company={job.company}
           />
-        ) : (
+        ) : isSafeHttpUrl(job.url) ? (
           <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
             {job.source === "FreshHire" ? `Apply on ${job.company}` : `Apply on ${job.source}`}{" "}
             <ExternalLink size={16} />
           </a>
-        )}
+        ) : null}
         <Link href="/" className="btn btn-outline">
           Browse more jobs
         </Link>
@@ -138,17 +140,17 @@ export default async function JobDetailPage({ params }: { params: { id: string }
         (job.companyLinks.website || job.companyLinks.github || job.companyLinks.linkedin) && (
           <div className="company-links">
             <span>About {job.company}:</span>
-            {job.companyLinks.website && (
+            {job.companyLinks.website && isSafeHttpUrl(job.companyLinks.website) && (
               <a href={job.companyLinks.website} target="_blank" rel="noopener noreferrer">
                 {siteLabel(job.companyLinks.website, "Website")}
               </a>
             )}
-            {job.companyLinks.github && (
+            {job.companyLinks.github && isSafeHttpUrl(job.companyLinks.github) && (
               <a href={job.companyLinks.github} target="_blank" rel="noopener noreferrer">
                 {siteLabel(job.companyLinks.github, "GitHub")}
               </a>
             )}
-            {job.companyLinks.linkedin && (
+            {job.companyLinks.linkedin && isSafeHttpUrl(job.companyLinks.linkedin) && (
               <a href={job.companyLinks.linkedin} target="_blank" rel="noopener noreferrer">
                 {siteLabel(job.companyLinks.linkedin, "LinkedIn")}
               </a>

@@ -77,7 +77,7 @@ export async function PATCH(req: Request) {
   }
   if (typeof body.description === "string") {
     const d = body.description.trim();
-    if (!d) return NextResponse.json({ error: "Bad request" }, { status: 400 });
+    if (!d || d.length > 5000) return NextResponse.json({ error: "Bad request" }, { status: 400 });
     updates.description = d;
   }
   if (Object.keys(updates).length === 0) return NextResponse.json({ error: "Bad request" }, { status: 400 });
