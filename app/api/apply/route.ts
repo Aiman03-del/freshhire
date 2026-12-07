@@ -37,7 +37,8 @@ export async function POST(req: Request) {
     cv_url?: string | null;
     message?: string | null;
   } | null;
-  const jobId = body?.posted_job_id?.trim();
+  if (!body) return NextResponse.json({ error: "Bad request." }, { status: 400 });
+  const jobId = body.posted_job_id?.trim();
   const name = body?.name?.trim();
   const email = body?.email?.trim();
   if (!jobId || !name || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
