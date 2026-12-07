@@ -2,7 +2,7 @@
  * FreshHire job data layer.
  *
  * Jobs come ONLY from free, no-key public job APIs, fetched live from this
- * server at request time (revalidated every hour). Nothing is invented:
+ * server at request time (revalidated every 5 minutes). Nothing is invented:
  * every listing keeps its original title, company and apply link.
  *
  * Sources (all verified live):
@@ -483,7 +483,7 @@ async function fetchJson(url: string, headers: Record<string, string> = {}): Pro
     const res = await fetch(url, {
       headers: { "User-Agent": "FreshHire/1.0 (job board)", ...headers },
       signal: ctrl.signal,
-      next: { revalidate: 3600 },
+      next: { revalidate: 300 },
     });
     if (!res.ok) return null;
     return (await res.json()) as unknown;

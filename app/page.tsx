@@ -3,7 +3,7 @@ import JobFilters from "@/components/JobFilters";
 import { fetchAllJobs, SOURCES } from "@/lib/jobs";
 import { SITE_URL } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 300; // home job list refreshes at most 5 min after a new job appears
 
 export const metadata: Metadata = {
   title: "FreshHire — Junior Remote Jobs & Internships for Freshers",
@@ -39,7 +39,7 @@ export default async function HomePage({
             <span>
               Sources: {sources}
             </span>
-            <span>Updated hourly</span>
+            <span>Updated every 5 minutes</span>
           </div>
         </div>
       </section>

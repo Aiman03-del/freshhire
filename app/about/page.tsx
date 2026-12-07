@@ -59,7 +59,7 @@ export default function AboutPage() {
       <h2>Where the jobs come from</h2>
       <p>
         Listings are aggregated from free public job boards — Arbeitnow,
-        RemoteOK, Jobicy and Remotive — and refreshed hourly. Every job links
+        RemoteOK, Jobicy and Remotive — and refreshed every 5 minutes. Every job links
         to its original posting, and you always apply on the source site.
         FreshHire never charges job seekers, and it never reposts a job as its own.
       </p>
