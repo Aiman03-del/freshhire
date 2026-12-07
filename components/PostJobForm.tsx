@@ -241,22 +241,28 @@ export default function PostJobForm() {
           />
         </label>
         <label>
-          Apply link (optional if email given)
+          Apply link — external apply (leave empty for Easy Apply)
           <input
             type="url"
             value={applyUrl}
             onChange={(e) => setApplyUrl(e.target.value)}
             placeholder="https://example.com/careers/apply"
           />
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>
+            Applicants leave FreshHire and apply on this site.
+          </span>
         </label>
         <label>
-          Apply email (optional if link given)
+          Apply email — Easy Apply on FreshHire (leave empty if you gave a link)
           <input
             type="email"
             value={applyEmail}
             onChange={(e) => setApplyEmail(e.target.value)}
             placeholder="careers@example.com"
           />
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>
+            Applicants apply here with their CV and you get their application by email.
+          </span>
         </label>
         <p className="auth-note" style={{ marginTop: 0 }}>
           Give at least one way to apply — a link or an email. FreshHire only

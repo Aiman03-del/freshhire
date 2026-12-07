@@ -20,6 +20,15 @@ interface PendingJob {
   created_at: string;
 }
 
+interface Application {
+  id: string;
+  applicant_name: string;
+  applicant_email: string;
+  cv_url: string | null;
+  message: string | null;
+  created_at: string;
+}
+
 export default function AdminJobs() {
   const { user, loading } = useAuth();
   const { toast } = useToast();
@@ -29,6 +38,9 @@ export default function AdminJobs() {
   const [busyId, setBusyId] = useState("");
   const [editUrl, setEditUrl] = useState<Record<string, string>>({});
   const [editDesc, setEditDesc] = useState<Record<string, string>>({});
+  const [apps, setApps] = useState<Record<string, Application[]>>({});
+  const [appsOpen, setAppsOpen] = useState<Record<string, boolean>>({});
+  const [appsBusy, setAppsBusy] = useState("");
 
   useEffect(() => {
     if (!user) {
@@ -122,6 +134,30 @@ export default function AdminJobs() {
       toast("Deleted.");
     } else {
       toast("Could not delete. Try again.", "error");
+    }
+  }
+
+  async function toggleApps(id: string) {
+    const open = !appsOpen[id];
+    setAppsOpen((m) => ({ ...m, [id]: open }));
+    if (!open || apps[id]) return;
+    setAppsBusy(id);
+    const supabase = getSupabase();
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) {
+      setAppsBusy("");
+      return;
+    }
+    const res = await fetch(`/api/apply?job=${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setAppsBusy("");
+    if (res.ok) {
+      const json = await res.json();
+      setApps((m) => ({ ...m, [id]: json.applications ?? [] }));
+    } else {
+      toast("Could not load applications.", "error");
     }
   }
 
@@ -255,7 +291,50 @@ export default function AdminJobs() {
                   >
                     Delete
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={appsBusy === job.id}
+                    onClick={() => toggleApps(job.id)}
+                  >
+                    {appsOpen[job.id]
+                      ? "Hide applications"
+                      : apps[job.id]
+                        ? `Applications (${apps[job.id].length})`
+                        : "View applications"}
+                  </button>
                 </div>
+                {appsOpen[job.id] && (
+                  <div style={{ marginTop: 14 }}>
+                    {appsBusy === job.id ? (
+                      <p style={{ color: "var(--muted)", fontSize: 14 }}>Loading…</p>
+                    ) : (apps[job.id] ?? []).length === 0 ? (
+                      <p style={{ color: "var(--muted)", fontSize: 14 }}>No applications yet.</p>
+                    ) : (
+                      (apps[job.id] ?? []).map((a) => (
+                        <div
+                          key={a.id}
+                          style={{ borderTop: "1px solid var(--line)", padding: "10px 0", fontSize: 14 }}
+                        >
+                          <b>{a.applicant_name}</b> ·{" "}
+                          <a href={`mailto:${a.applicant_email}`}>{a.applicant_email}</a>
+                          {a.cv_url && (
+                            <>
+                              {" · "}
+                              <a href={a.cv_url} target="_blank" rel="noopener noreferrer">
+                                View CV
+                              </a>
+                            </>
+                          )}
+                          <div style={{ color: "var(--muted)", fontSize: 13 }}>
+                            {new Date(a.created_at).toLocaleString()}
+                          </div>
+                          {a.message && <p style={{ margin: "6px 0 0" }}>{a.message}</p>}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

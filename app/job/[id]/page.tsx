@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Clock, ExternalLink, MapPin, Wallet } from "lucide-react";
 import JobCard from "@/components/JobCard";
 import SaveJobButton from "@/components/SaveJobButton";
+import ApplyForm from "@/components/ApplyForm";
 import ShareButtons from "@/components/ShareButtons";
 import { fetchAllJobs, getJobById, sanitizeHtml, timeAgo } from "@/lib/jobs";
 import { buildJobPostingJsonLd } from "@/lib/jsonld";
@@ -113,26 +114,27 @@ export default async function JobDetailPage({ params }: { params: { id: string }
       )}
 
       <div className="detail-actions">
-        <a
-          href={job.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-primary"
-        >
-          {job.url.startsWith("mailto:")
-            ? "Apply by email"
-            // The application happens on the employer's own site, not on
-            // FreshHire — so name the employer, not the board.
-            : job.source === "FreshHire"
-              ? `Apply on ${job.company}`
-              : `Apply on ${job.source}`}{" "}
-          <ExternalLink size={16} />
-        </a>
+        {/* External apply: the button names where the application happens.
+            Email-only jobs use Easy Apply below instead of a mail link. */}
+        {!job.url.startsWith("mailto:") && (
+          <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+            {job.source === "FreshHire" ? `Apply on ${job.company}` : `Apply on ${job.source}`}{" "}
+            <ExternalLink size={16} />
+          </a>
+        )}
         <Link href="/" className="btn btn-outline">
           Browse more jobs
         </Link>
         <SaveJobButton job={{ id: job.id, title: job.title, company: job.company, url: job.url }} />
       </div>
+
+      {job.url.startsWith("mailto:") && job.id.startsWith("posted-") && (
+        <ApplyForm
+          postedJobId={job.id.replace(/^posted-/, "")}
+          jobTitle={job.title}
+          company={job.company}
+        />
+      )}
 
       {job.companyLinks &&
         (job.companyLinks.website || job.companyLinks.github || job.companyLinks.linkedin) && (

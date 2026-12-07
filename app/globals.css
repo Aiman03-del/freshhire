@@ -1439,3 +1439,31 @@ button {
   font-weight: 700;
   padding: 0 2px;
 }
+
+/* Easy Apply — the on-site application form on a job page. */
+.apply-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  padding: 20px;
+  margin-top: 20px;
+}
+.apply-box h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.apply-box p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 14px;
+}
+.apply-box label {
+  display: block;
+  margin-bottom: 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.apply-box label > span {
+  display: block;
+  margin-bottom: 4px;
+}
