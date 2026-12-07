@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Job, JobType } from "@/lib/jobs";
-import { escapeHtmlText, stripHtml } from "@/lib/jobs";
+import { escapeHtmlText, parseSalaryString, stripHtml } from "@/lib/jobs";
 
 export interface PostedJobRow {
   id: string;
@@ -38,6 +38,12 @@ function toJob(
   profile?: { company_website?: string | null; company_github?: string | null; company_linkedin?: string | null } | null
 ): Job {
   const type = (VALID_TYPES as string[]).includes(row.type) ? (row.type as JobType) : "Full-time";
+  // Employer-posted salaries are free text ("$50k", "৳40,000/month", ...);
+  // parseSalaryString derives an annual USD figure only for USD/EUR/GBP
+  // and returns nulls otherwise — the display string is untouched.
+  const parsedSalary = parseSalaryString(row.salary);
+  // Tags: employers don't supply any, so the category chip on the card is
+  // the clickable filter for posted jobs.
   return {
     id: `posted-${row.id}`,
     source: "FreshHire",
@@ -48,7 +54,10 @@ function toJob(
     type,
     category: row.category || "Other",
     salary: row.salary,
+    salaryMinUsd: parsedSalary.min,
+    salaryMaxUsd: parsedSalary.max,
     postedAt: row.created_at,
+    postedAtUnknown: !row.created_at,
     url: row.apply_url || (row.apply_email ? `mailto:${row.apply_email}` : ""),
     // Posted descriptions are plain text: escape them before wrapping in
     // <p> tags. They never pass through an HTML sanitizer, so an encoded

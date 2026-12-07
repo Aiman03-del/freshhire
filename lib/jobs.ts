@@ -10,6 +10,26 @@
  *  - RemoteOK   — https://remoteok.com/api
  *  - Jobicy     — https://jobicy.com/api/v2/remote-jobs (cursor pagination)
  *  - Remotive   — https://remotive.com/api/remote-jobs
+ *  - The Muse  — https://www.themuse.com/api/public/jobs (free, no key;
+ *    500 req/hour anonymous; server-side level=Entry Level filter)
+ *  - Himalayas — https://himalayas.app/jobs/api (free, no key; remote jobs)
+ *
+ * Date honesty: a job whose source gives no posted date keeps
+ * postedAtUnknown = true and is NEVER treated as fresh — it is excluded
+ * from date filters, never expires (it cannot be proven old), sorts last,
+ * and the card shows "Date not listed". postedAt still carries a string
+ * (the fetch time) only so sitemap / JSON-LD / alert code that expects a
+ * string keeps working; nothing date-sensitive reads it without checking
+ * postedAtUnknown first.
+ *
+ * Expiry: jobs with a known posted date older than MAX_JOB_AGE_DAYS
+ * (60 days) are dropped from the feed entirely.
+ *
+ * Salary: salaryMinUsd / salaryMaxUsd are the annualized USD equivalent
+ * of a job's pay when it can be derived, else null. Display strings
+ * (job.salary) are untouched; only the numeric fields drive the salary
+ * filter and salary sort. Non-USD/EUR/GBP pay is left null rather than
+ * converted at a guessed rate.
  *
  * A job is "fresher-friendly" only if it signals junior / intern /
  * entry-level / graduate / trainee in its title, level, or description —
@@ -25,7 +45,14 @@ export type JobType =
 
 export interface Job {
   id: string;
-  source: "Arbeitnow" | "RemoteOK" | "Jobicy" | "Remotive" | "FreshHire";
+  source:
+    | "Arbeitnow"
+    | "RemoteOK"
+    | "Jobicy"
+    | "Remotive"
+    | "The Muse"
+    | "Himalayas"
+    | "FreshHire";
   title: string;
   company: string;
   location: string;
@@ -33,7 +60,12 @@ export interface Job {
   type: JobType;
   category: string;
   salary: string | null;
-  postedAt: string; // ISO date
+  /** Annualized USD pay when it can be derived from the source, else null. */
+  salaryMinUsd: number | null;
+  salaryMaxUsd: number | null;
+  postedAt: string; // ISO date when known; fetch time when unknown (see header)
+  /** True when the source gave no posted date — never fake freshness. */
+  postedAtUnknown: boolean;
   url: string; // original apply link
   descriptionHtml: string;
   excerpt: string;
@@ -47,7 +79,12 @@ export const SOURCES = [
   { name: "RemoteOK", url: "https://remoteok.com" },
   { name: "Jobicy", url: "https://jobicy.com" },
   { name: "Remotive", url: "https://remotive.com" },
+  { name: "The Muse", url: "https://www.themuse.com" },
+  { name: "Himalayas", url: "https://himalayas.app" },
 ] as const;
+
+/** Jobs with a known posted date older than this are dropped from the feed. */
+export const MAX_JOB_AGE_DAYS = 60;
 
 export const CATEGORIES = [
   "Software Development",
@@ -234,7 +271,8 @@ export function sanitizeHtml(html: string): string {
   return out;
 }
 
-export function timeAgo(iso: string): string {
+export function timeAgo(iso: string | null): string {
+  if (!iso) return "";
   const then = new Date(iso).getTime();
   if (!then) return "";
   const diff = Date.now() - then;
@@ -246,6 +284,180 @@ export function timeAgo(iso: string): string {
   if (days < 30) return days === 1 ? "Yesterday" : `${days}d ago`;
   const months = Math.floor(days / 30);
   return months === 1 ? "1 month ago" : `${months} months ago`;
+}
+
+/** True when the job has a known posted date and it is older than the limit. */
+export function isExpired(job: Job, now = Date.now()): boolean {
+  if (job.postedAtUnknown) return false; // cannot be proven old — keep it
+  const then = new Date(job.postedAt).getTime();
+  if (!then) return false;
+  return now - then > MAX_JOB_AGE_DAYS * 24 * 3600 * 1000;
+}
+
+export type DatePostedFilter = "any" | "today" | "7d" | "30d";
+
+/**
+ * Date filter. Windows are rolling 24h multiples from now ("Today" = last
+ * 24h). Jobs with an unknown posted date are EXCLUDED whenever a date
+ * filter is active — they must never pose as fresh.
+ */
+export function matchesDatePosted(
+  job: Job,
+  filter: DatePostedFilter,
+  now = Date.now()
+): boolean {
+  if (filter === "any") return true;
+  if (job.postedAtUnknown) return false;
+  const then = new Date(job.postedAt).getTime();
+  if (!then) return false;
+  const ageMs = now - then;
+  if (ageMs < 0) return false; // future-dated data is not trusted either
+  if (filter === "today") return ageMs <= 24 * 3600 * 1000;
+  if (filter === "7d") return ageMs <= 7 * 24 * 3600 * 1000;
+  return ageMs <= 30 * 24 * 3600 * 1000;
+}
+
+/** The single salary figure a job is ranked/filtered on: its max, else min. */
+export function jobSalaryValue(job: Job): number | null {
+  return job.salaryMaxUsd ?? job.salaryMinUsd ?? null;
+}
+
+/** "Has salary" = a numeric USD figure could be derived from the source. */
+export function hasSalary(job: Job): boolean {
+  return jobSalaryValue(job) !== null;
+}
+
+/**
+ * Salary filter. minSalaryUsd: the job passes when its top-of-range pay
+ * reaches the threshold (a "$40k–$60k" job passes a $50k minimum). Jobs
+ * with no numeric salary fail only when a salary filter is actually set.
+ */
+export function matchesSalary(
+  job: Job,
+  opts: { hasSalaryOnly: boolean; minSalaryUsd: number | null }
+): boolean {
+  const value = jobSalaryValue(job);
+  if (opts.hasSalaryOnly && value === null) return false;
+  if (opts.minSalaryUsd !== null && (value === null || value < opts.minSalaryUsd)) return false;
+  return true;
+}
+
+export type JobSort = "newest" | "salary-desc";
+
+/** Newest first; unknown-date jobs always sort last (never fake-fresh). */
+export function compareNewest(a: Job, b: Job): number {
+  if (a.postedAtUnknown && b.postedAtUnknown) return 0;
+  if (a.postedAtUnknown) return 1;
+  if (b.postedAtUnknown) return -1;
+  return +new Date(b.postedAt) - +new Date(a.postedAt);
+}
+
+export function sortJobs(jobs: Job[], sort: JobSort): Job[] {
+  const out = [...jobs];
+  if (sort === "salary-desc") {
+    // Highest pay first; no-salary jobs last, newest-first within each group.
+    out.sort((a, b) => {
+      const va = jobSalaryValue(a);
+      const vb = jobSalaryValue(b);
+      if (va === null && vb === null) return compareNewest(a, b);
+      if (va === null) return 1;
+      if (vb === null) return -1;
+      if (vb !== va) return vb - va;
+      return compareNewest(a, b);
+    });
+    return out;
+  }
+  out.sort(compareNewest);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Salary parsing — display strings stay untouched; only these numeric
+// fields drive the salary filter and salary sort.
+// ---------------------------------------------------------------------------
+
+/** Approximate conversion rates used for salary comparison (2026). */
+const USD_PER = { USD: 1, EUR: 1.08, GBP: 1.27 } as const;
+
+/** Normalize a numeric amount + pay period to an annual USD figure. */
+export function annualizeSalary(
+  amount: number | null | undefined,
+  period: string | undefined,
+  currency: string | undefined
+): number | null {
+  if (!amount || amount <= 0) return null;
+  const cur = (currency || "USD").toUpperCase();
+  const rate = (USD_PER as Record<string, number>)[cur];
+  if (rate === undefined) return null; // unknown currency — never guess
+  const p = (period || "yearly").toLowerCase();
+  let yearly = amount;
+  if (/month/.test(p)) yearly = amount * 12;
+  else if (/week/.test(p)) yearly = amount * 52;
+  else if (/day/.test(p)) yearly = amount * 260;
+  else if (/hour/.test(p)) yearly = amount * 2080;
+  return Math.round(yearly * rate);
+}
+
+/**
+ * Parse a free-text salary ("$50,000 – $70,000 / year", "From €40k / month",
+ * "£30k", "$25 / hour") into annualized USD min/max. Returns nulls when
+ * nothing parseable is found or the currency cannot be converted.
+ * Rules: "k" = ×1,000; ranges take the first two numbers; a period word
+ * (month/week/day/hour) annualizes the figures; USD/EUR/GBP only.
+ */
+export function parseSalaryString(
+  text: string | null | undefined
+): { min: number | null; max: number | null } {
+  const none = { min: null, max: null };
+  if (!text) return none;
+  const s = text.replace(/,/g, "");
+  // No currency marker at all (e.g. "50000" or "৳40,000") means the
+  // currency is unknown — never assume USD for an unmarked figure.
+  let currency: string | null = null;
+  if (/\$/.test(s) || /USD/i.test(s)) currency = "USD";
+  else if (/€/.test(s) || /EUR/i.test(s)) currency = "EUR";
+  else if (/£/.test(s) || /GBP/i.test(s)) currency = "GBP";
+  if (!currency) return none;
+  const period = /month/i.test(s)
+    ? "monthly"
+    : /week/i.test(s)
+      ? "weekly"
+      : /day/i.test(s)
+        ? "daily"
+        : /hour/i.test(s)
+          ? "hourly"
+          : "yearly";
+  // Numbers with an optional "k" suffix. A number counts only if it carries
+  // its own currency symbol ("$80k", "€40k") or follows an already-accepted
+  // number as the top of a range ("$50,000 – 70,000"). This keeps stray
+  // figures such as "401k" (a retirement plan, not pay) out of the salary.
+  const nums: number[] = [];
+  let firstWasK = false;
+  const re = /([$€£])?\s*(\d+(?:\.\d+)?)\s*(k)?/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    if (!m[1] && nums.length === 0) continue;
+    // A bare "401k" (retirement plan) is not pay: a "k" figure without its
+    // own currency symbol counts only as the top of a "$50k – 70k" range.
+    if (m[3] && !m[1] && !(nums.length === 1 && firstWasK)) continue;
+    let n = parseFloat(m[2]);
+    if (m[3]) n *= 1000;
+    if (nums.length === 0) firstWasK = Boolean(m[3]);
+    nums.push(n);
+    if (nums.length >= 2) break;
+  }
+  if (nums.length === 0) return none;
+  // Annualize first, then drop implausible figures: an hourly "$25" is
+  // real pay ($52,000/yr) but a stray "2" is not, so the plausibility cut
+  // applies to the annualized figure, never the raw number.
+  const annualized = nums
+    .map((n) => annualizeSalary(n, period, currency))
+    .filter((n): n is number => n !== null && n >= 1000);
+  if (annualized.length === 0) return none;
+  const min = annualized[0];
+  let max = annualized.length > 1 ? annualized[1] : null;
+  if (max !== null && max < min) max = null; // stray figure, not a range top
+  return { min, max };
 }
 
 function normalizeType(raw: string | string[] | undefined, title: string): JobType {
@@ -302,9 +514,12 @@ function fromArbeitnow(data: unknown): Job[] {
       type: normalizeType(parseTags(r.job_types).join(" "), title),
       category: mapCategory(`${title} ${parseTags(r.tags).join(" ")}`),
       salary: null,
+      salaryMinUsd: null,
+      salaryMaxUsd: null,
       postedAt: r.created_at
         ? new Date(Number(r.created_at) * 1000).toISOString()
         : new Date().toISOString(),
+      postedAtUnknown: !r.created_at,
       url,
       descriptionHtml: sanitizeHtml(String(r.description ?? "")),
       excerpt: description.slice(0, 180),
@@ -337,7 +552,10 @@ function fromRemoteOK(data: unknown): Job[] {
       type: normalizeType(undefined, title),
       category: mapCategory(`${title} ${(Array.isArray(r.tags) ? r.tags.join(" ") : "")}`),
       salary,
+      salaryMinUsd: min ? annualizeSalary(min, "yearly", "USD") : null,
+      salaryMaxUsd: max ? annualizeSalary(max, "yearly", "USD") : null,
       postedAt: r.date ? new Date(String(r.date)).toISOString() : new Date().toISOString(),
+      postedAtUnknown: !r.date,
       url,
       descriptionHtml: sanitizeHtml(String(r.description ?? "")),
       excerpt: description.slice(0, 180),
@@ -376,7 +594,10 @@ function fromJobicy(data: unknown): Job[] {
       type: normalizeType(parseTags(r.jobType).join(" "), title),
       category: mapCategory(`${title} ${parseTags(r.jobIndustry).join(" ")}`),
       salary,
+      salaryMinUsd: annualizeSalary(sMin, period, cur),
+      salaryMaxUsd: annualizeSalary(sMax, period, cur),
       postedAt: r.pubDate ? new Date(String(r.pubDate)).toISOString() : new Date().toISOString(),
+      postedAtUnknown: !r.pubDate,
       url,
       descriptionHtml: sanitizeHtml(String(r.jobDescription ?? "")),
       excerpt: description.slice(0, 180),
@@ -395,6 +616,7 @@ function fromRemotive(data: unknown): Job[] {
     if (!isFresherFriendly(title, "", description)) continue;
     const url = String(r.url ?? "");
     if (!url) continue;
+    const parsedSalary = parseSalaryString(typeof r.salary === "string" ? r.salary : null);
     out.push({
       id: `remotive-${String(r.id)}`,
       source: "Remotive",
@@ -405,13 +627,143 @@ function fromRemotive(data: unknown): Job[] {
       type: normalizeType(String(r.job_type ?? ""), title),
       category: mapCategory(`${title} ${String(r.category ?? "")}`),
       salary: typeof r.salary === "string" && r.salary ? r.salary : null,
+      salaryMinUsd: parsedSalary.min,
+      salaryMaxUsd: parsedSalary.max,
       postedAt: r.publication_date
         ? new Date(String(r.publication_date)).toISOString()
         : new Date().toISOString(),
+      postedAtUnknown: !r.publication_date,
       url,
       descriptionHtml: sanitizeHtml(String(r.description ?? "")),
       excerpt: description.slice(0, 180),
       tags: parseTags(r.tags),
+    });
+  }
+  return out;
+}
+
+export function fromTheMuse(data: unknown): Job[] {
+  // Shape: { results: [{ id, name, company: {name}, locations: [{name}],
+  //   levels: [{name}], categories: [{name}], tags: [{name}],
+  //   publication_date, refs: { landing_page }, contents }] }
+  const rows = ((data as { results?: unknown[] })?.results ?? []) as Record<string, unknown>[];
+  const out: Job[] = [];
+  for (const r of rows) {
+    const title = String(r.name ?? "");
+    const description = stripHtml(String(r.contents ?? ""));
+    // The request already filters server-side to level=Entry Level, so the
+    // level is the fresher signal; still drop anything demanding 3+ years.
+    if (SENIOR_REQUIREMENT.test(description || "")) continue;
+    if (!isFresherFriendly(title, "", description)) {
+      // Trust the Entry Level tag when the title/description carry no
+      // fresher keyword at all (e.g. plain "Software Engineer").
+      const levels = Array.isArray(r.levels)
+        ? (r.levels as Record<string, unknown>[]).map((l) => String(l.name ?? ""))
+        : [];
+      if (!levels.some((l) => /entry/i.test(l))) continue;
+    }
+    const landing =
+      (r.refs as { landing_page?: unknown } | undefined)?.landing_page;
+    const url = typeof landing === "string" && landing ? landing : String(r.id ? `https://www.themuse.com/jobs/${r.id}` : "");
+    if (!url) continue;
+    const locations = Array.isArray(r.locations)
+      ? (r.locations as Record<string, unknown>[]).map((l) => String(l.name ?? "")).filter(Boolean)
+      : [];
+    const remote = locations.some((l) => /remote|flexible|anywhere/i.test(l));
+    const tagNames = [
+      ...(Array.isArray(r.tags)
+        ? (r.tags as Record<string, unknown>[]).map((t) => String(t.name ?? "")).filter(Boolean)
+        : []),
+      ...(Array.isArray(r.categories)
+        ? (r.categories as Record<string, unknown>[]).map((c) => String(c.name ?? "")).filter(Boolean)
+        : []),
+    ].slice(0, 8);
+    const pub = typeof r.publication_date === "string" && r.publication_date ? r.publication_date : null;
+    out.push({
+      id: `themuse-${String(r.id)}`,
+      source: "The Muse",
+      title,
+      company: String((r.company as { name?: unknown } | undefined)?.name ?? "Unknown company"),
+      location: locations[0] ?? "Not specified",
+      remote,
+      type: normalizeType(undefined, title),
+      category: mapCategory(`${title} ${tagNames.join(" ")}`),
+      salary: null, // The Muse API exposes no salary fields
+      salaryMinUsd: null,
+      salaryMaxUsd: null,
+      postedAt: pub ? new Date(pub).toISOString() : new Date().toISOString(),
+      postedAtUnknown: !pub,
+      url,
+      descriptionHtml: sanitizeHtml(String(r.contents ?? "")),
+      excerpt: description.slice(0, 180),
+      tags: tagNames,
+    });
+  }
+  return out;
+}
+
+export function fromHimalayas(data: unknown): Job[] {
+  // Shape: { jobs: [{ title, excerpt, companyName, companySlug,
+  //   employmentType, minSalary, maxSalary, salaryPeriod, currency,
+  //   seniority: ["Entry-level"|"Junior"|...], locationRestrictions,
+  //   categories, parentCategories, description, pubDate (unix s),
+  //   applicationLink, guid }] }
+  const rows = ((data as { jobs?: unknown[] })?.jobs ?? []) as Record<string, unknown>[];
+  const out: Job[] = [];
+  for (const r of rows) {
+    const title = String(r.title ?? "");
+    const description = stripHtml(String(r.description ?? r.excerpt ?? ""));
+    const seniority = Array.isArray(r.seniority) ? (r.seniority as string[]) : [];
+    const freshSeniority = seniority.some((s) => /entry|junior|intern/i.test(s));
+    const seniorOnly =
+      seniority.length > 0 && seniority.every((s) => /mid|senior|executive|lead/i.test(s));
+    if (seniorOnly) continue;
+    if (!freshSeniority && !isFresherFriendly(title, "", description)) continue;
+    if (SENIOR_TITLE.test(title) && !STRONG_FRESH.test(title.trim())) continue;
+    if (SENIOR_REQUIREMENT.test(description || "")) continue;
+    const url = String(r.applicationLink ?? r.guid ?? "");
+    if (!url) continue;
+    const locations = Array.isArray(r.locationRestrictions)
+      ? (r.locationRestrictions as string[]).filter(Boolean)
+      : [];
+    const pub = typeof r.pubDate === "number" ? r.pubDate : null;
+    const cur = typeof r.currency === "string" ? r.currency : "USD";
+    const period = typeof r.salaryPeriod === "string" ? r.salaryPeriod : "annual";
+    const minSal = typeof r.minSalary === "number" ? r.minSalary : null;
+    const maxSal = typeof r.maxSalary === "number" ? r.maxSalary : null;
+    const salary =
+      minSal && maxSal
+        ? `${money(minSal, cur)} – ${money(maxSal, cur)} / ${/month/i.test(period) ? "month" : /hour/i.test(period) ? "hour" : "year"}`
+        : minSal
+          ? `From ${money(minSal, cur)} / ${/month/i.test(period) ? "month" : /hour/i.test(period) ? "hour" : "year"}`
+          : null;
+    const tags = [
+      ...(Array.isArray(r.parentCategories) ? (r.parentCategories as string[]) : []),
+      ...(Array.isArray(r.categories) ? (r.categories as string[]).slice(0, 5) : []),
+    ]
+      .map((t) => String(t).replace(/-/g, " ").trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    out.push({
+      id: `himalayas-${String(r.guid ?? r.applicationLink ?? title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80)}`,
+      source: "Himalayas",
+      title,
+      company: String(r.companyName ?? "Unknown company"),
+      location: locations[0] ?? "Remote",
+      remote: locations.length === 0 || /remote|worldwide|anywhere/i.test(locations.join(" ")),
+      type: normalizeType(String(r.employmentType ?? ""), title),
+      category: mapCategory(
+        `${title} ${(Array.isArray(r.parentCategories) ? (r.parentCategories as string[]).join(" ") : "")}`
+      ),
+      salary,
+      salaryMinUsd: annualizeSalary(minSal, period, cur),
+      salaryMaxUsd: annualizeSalary(maxSal, period, cur),
+      postedAt: pub ? new Date(pub * 1000).toISOString() : new Date().toISOString(),
+      postedAtUnknown: !pub,
+      url,
+      descriptionHtml: sanitizeHtml(String(r.description ?? "")),
+      excerpt: description.slice(0, 180),
+      tags,
     });
   }
   return out;
@@ -430,7 +782,7 @@ function cleanUrl(u: string): string {
 
 /** Fetch + normalize + filter + dedupe all sources. Cached 1h by Next.js fetch. */
 export async function fetchAllJobs(): Promise<Job[]> {
-  const [arbeitnow, remoteok, remotive, jobicyP1, jobicyP2, jobicyP3, jobicyP4] =
+  const [arbeitnow, remoteok, remotive, jobicyP1, jobicyP2, jobicyP3, jobicyP4, museP0, museP1, museP2, museP3, museP4, himalayasP1] =
     await Promise.allSettled([
       fetchJson("https://www.arbeitnow.com/api/job-board-api"),
       fetchJson("https://remoteok.com/api"),
@@ -439,6 +791,14 @@ export async function fetchAllJobs(): Promise<Job[]> {
       fetchJson("https://jobicy.com/api/v2/remote-jobs?count=50&geo=worldwide"),
       fetchJson("https://jobicy.com/api/v2/remote-jobs?count=50&industry=software-development"),
       fetchJson("https://jobicy.com/api/v2/remote-jobs?count=50&industry=design"),
+      // The Muse: server-side Entry Level filter, 20 jobs per page.
+      fetchJson("https://www.themuse.com/api/public/jobs?page=0&level=Entry%20Level"),
+      fetchJson("https://www.themuse.com/api/public/jobs?page=1&level=Entry%20Level"),
+      fetchJson("https://www.themuse.com/api/public/jobs?page=2&level=Entry%20Level"),
+      fetchJson("https://www.themuse.com/api/public/jobs?page=3&level=Entry%20Level"),
+      fetchJson("https://www.themuse.com/api/public/jobs?page=4&level=Entry%20Level"),
+      // Himalayas caps at 20 jobs per call; extra pages come via cursor below.
+      fetchJson("https://himalayas.app/jobs/api?limit=20"),
     ]);
 
   // Jobicy pagination via cursor (first page already fetched above as P1;
@@ -466,6 +826,25 @@ export async function fetchAllJobs(): Promise<Job[]> {
   for (const extra of [jobicyP2, jobicyP3, jobicyP4]) {
     if (extra.status === "fulfilled" && extra.value) jobs.push(...fromJobicy(extra.value));
   }
+  for (const extra of [museP0, museP1, museP2, museP3, museP4]) {
+    if (extra.status === "fulfilled" && extra.value) jobs.push(...fromTheMuse(extra.value));
+  }
+  // Himalayas cursor pagination (first page already fetched above as P1;
+  // up to 3 more pages add coverage — fetched lazily only if P1 worked).
+  const himalayasPages: unknown[] = [];
+  if (himalayasP1.status === "fulfilled" && himalayasP1.value) {
+    himalayasPages.push(himalayasP1.value);
+    let cursor = (himalayasP1.value as { nextCursor?: string }).nextCursor;
+    for (let i = 0; i < 3 && cursor; i++) {
+      const page = await fetchJson(
+        `https://himalayas.app/jobs/api?limit=20&cursor=${encodeURIComponent(cursor)}`
+      );
+      if (!page) break;
+      himalayasPages.push(page);
+      cursor = (page as { nextCursor?: string }).nextCursor;
+    }
+  }
+  for (const p of himalayasPages) jobs.push(...fromHimalayas(p));
 
   // Dedupe by apply URL, then by title+company.
   const seenUrl = new Set<string>();
@@ -477,9 +856,9 @@ export async function fetchAllJobs(): Promise<Job[]> {
     seenUrl.add(u);
     seenTitle.add(t);
     return true;
-  });
+  }).filter((j) => !isExpired(j)); // drop jobs with a known date older than 60 days
 
-  unique.sort((a, b) => +new Date(b.postedAt) - +new Date(a.postedAt));
+  unique.sort(compareNewest);
 
   // Employer-posted jobs (approved by the admin) live in Supabase.
   try {
@@ -490,12 +869,12 @@ export async function fetchAllJobs(): Promise<Job[]> {
         unique.push(j);
       }
     }
-    unique.sort((a, b) => +new Date(b.postedAt) - +new Date(a.postedAt));
+    unique.sort(compareNewest);
   } catch {
     // posted jobs are a bonus — the API feed still works without them
   }
 
-  return unique;
+  return unique.filter((j) => !isExpired(j));
 }
 
 export async function getJobById(id: string): Promise<Job | null> {

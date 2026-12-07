@@ -11,6 +11,8 @@
   --accent-border: #a7f3d0;
   --gold: #b45309;
   --gold-soft: #fffbeb;
+  --surface: #ffffff;
+  --accent-text: #065f46;
   --radius: 12px;
 }
 
@@ -48,6 +50,12 @@ input,
 select,
 textarea {
   font: inherit;
+  color: var(--ink);
+}
+
+::placeholder {
+  color: var(--faint);
+  opacity: 1;
 }
 
 button {
@@ -71,7 +79,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .site-header-inner {
@@ -141,7 +149,7 @@ button {
   text-decoration: none;
 }
 .main-nav a.active {
-  color: var(--accent-dark);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 .header-spacer {
@@ -161,7 +169,7 @@ button {
   flex: none;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 .mobile-menu {
@@ -220,7 +228,7 @@ button {
   background: var(--accent-dark);
 }
 .btn-outline {
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
 }
@@ -263,7 +271,7 @@ button {
   font-weight: 600;
 }
 .hero-stats b {
-  color: var(--accent-dark);
+  color: var(--accent-text);
 }
 @media (min-width: 768px) {
   .hero {
@@ -297,7 +305,7 @@ button {
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font-size: 15px;
 }
 .search-bar input:focus {
@@ -313,7 +321,7 @@ button {
 }
 .pill {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   border-radius: 999px;
   padding: 7px 14px;
@@ -334,7 +342,7 @@ button {
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
@@ -365,7 +373,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -423,7 +431,7 @@ button {
 .badge-fresher {
   flex: none;
   background: var(--accent-soft);
-  color: var(--accent-dark);
+  color: var(--accent-text);
   border: 1px solid var(--accent-border);
   border-radius: 999px;
   padding: 3px 10px;
@@ -444,7 +452,7 @@ button {
   margin-top: 12px;
   font-weight: 700;
   font-size: 14.5px;
-  color: var(--accent-dark);
+  color: var(--accent-text);
 }
 
 /* Detail page */
@@ -497,7 +505,7 @@ button {
 }
 .job-description {
   font-size: 15.5px;
-  color: #334155;
+  color: var(--muted);
   overflow-wrap: break-word;
 }
 .job-description p {
@@ -564,7 +572,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px 22px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 .article-card:hover {
@@ -671,7 +679,7 @@ button {
   gap: 6px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   font-size: 13.5px;
   font-weight: 600;
@@ -732,7 +740,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
-  background: #fff;
+  background: var(--surface);
 }
 .auth-tabs {
   display: flex;
@@ -741,7 +749,7 @@ button {
 }
 .auth-tabs button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 16px;
   font-weight: 700;
@@ -781,7 +789,7 @@ button {
   margin: 12px 0 0;
 }
 .auth-message {
-  color: var(--accent-dark);
+  color: var(--accent-text);
   font-size: 14px;
   margin: 12px 0 0;
 }
@@ -792,7 +800,7 @@ button {
 }
 .icon-btn {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
   padding: 7px;
   color: var(--muted);
@@ -850,7 +858,7 @@ button {
   padding: 10px 12px;
   font-size: 15px;
   width: 100%;
-  background: #fff;
+  background: var(--surface);
 }
 .auth-form select:focus,
 .auth-form textarea:focus {
@@ -912,7 +920,7 @@ button {
   display: grid;
   max-width: 920px;
   margin-inline: auto;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
@@ -1041,7 +1049,7 @@ button {
   color: var(--muted);
 }
 .auth-tabs button.active {
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
@@ -1119,7 +1127,7 @@ button {
   }
 }
 .mobile-login {
-  color: var(--accent-dark) !important;
+  color: var(--accent-text) !important;
 }
 .mobile-auth-btn {
   display: flex;
@@ -1266,7 +1274,7 @@ button {
   right: 0;
   top: calc(100% + 10px);
   width: min(264px, calc(100vw - 24px));
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
@@ -1367,7 +1375,7 @@ button {
   color: var(--muted);
 }
 .profile-nudge-close:hover {
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -1415,7 +1423,7 @@ button {
   padding: 0 12px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-weight: 700;
   font-size: 14px;
@@ -1455,7 +1463,7 @@ button {
   overflow-y: auto;
 }
 .modal-card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 16px;
   width: 100%;
   max-width: 560px;
@@ -1487,7 +1495,7 @@ button {
 }
 .apply-badge {
   background: var(--accent-soft);
-  color: var(--accent-dark);
+  color: var(--accent-text);
   border: 1px solid var(--accent-border);
   font-size: 12px;
   font-weight: 700;
@@ -1535,11 +1543,11 @@ button {
 .modal-body textarea {
   width: 100%;
   height: 44px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0 14px;
   font-size: 15px;
-  background: #fff;
+  background: var(--surface);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .modal-body textarea {
@@ -1566,7 +1574,7 @@ button {
   }
 }
 .modal-cv {
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--line);
   border-radius: 10px;
   padding: 14px;
   background: var(--bg-soft);
@@ -1635,4 +1643,135 @@ button {
   color: var(--muted);
   font-size: 14px;
   margin: 0 0 18px;
+}
+
+/* ---------- Header: theme + language controls ---------- */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.header-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.header-icon-btn:hover {
+  border-color: var(--ink);
+}
+.lang-toggle {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lang-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.lang-toggle button.active {
+  background: var(--accent);
+  color: #fff;
+}
+@media (max-width: 479px) {
+  .header-controls {
+    gap: 6px;
+  }
+  .header-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .lang-toggle button {
+    padding: 7px 7px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Dark mode ---------- */
+/* The `dark` class is set on <html> by the pre-paint script in
+   app/layout.tsx and kept in sync by ThemeLanguageProvider. The
+   emerald accent (#047857) is unchanged in both modes; only the
+   surfaces and the accent *text* colour lighten for readability. */
+html.dark {
+  --bg: #0f172a;
+  --bg-soft: #1a2438;
+  --surface: #1e293b;
+  --ink: #f1f5f9;
+  --muted: #cbd5e1;
+  --faint: #94a3b8;
+  --line: #334155;
+  --accent: #047857;
+  --accent-dark: #065f46;
+  --accent-text: #6ee7b7;
+  --accent-soft: #064e3b;
+  --accent-border: #065f46;
+  --gold: #fbbf24;
+  --gold-soft: #451a03;
+  color-scheme: dark;
+}
+.dark a {
+  color: #34d399;
+}
+.dark .brand em {
+  color: var(--accent-text);
+}
+.dark .hero h1 span {
+  color: var(--accent-text);
+}
+.dark .not-found-code {
+  color: var(--accent-text);
+}
+/* Pill "active" is light ink in dark mode, so its label must be dark. */
+.dark .pill.active {
+  color: var(--bg);
+}
+/* Red text/borders that are too dark on a dark background. */
+.dark .auth-error {
+  color: #fca5a5;
+}
+.dark .profile-dropdown-logout {
+  color: #fca5a5;
+}
+.dark .icon-btn:hover {
+  color: #fca5a5;
+  border-color: #fca5a5;
+}
+.dark .badge-remote {
+  border-color: #78350f;
+}
+/* The logo mark is emerald-on-transparent; give it a light tile in
+   dark mode so it stays legible in the header and footer. */
+.dark .brand-mark {
+  background: #fff;
+}
+/* Shadows read as black-on-black in dark mode; deepen them slightly. */
+.dark .job-card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+.dark .auth-split {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.dark .modal-card {
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+.dark .profile-dropdown {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.dark .toast {
+  background: #1e293b;
+  border: 1px solid var(--line);
 }

@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import JobCard from "@/components/JobCard";
-import { CATEGORIES, locationsOf, type Job, type JobType } from "@/lib/jobs";
+import {
+  CATEGORIES,
+  locationsOf,
+  matchesDatePosted,
+  matchesSalary,
+  sortJobs,
+  type DatePostedFilter,
+  type Job,
+  type JobSort,
+  type JobType,
+} from "@/lib/jobs";
 
 const TYPE_PILLS: ("All" | JobType | "Remote")[] = [
   "All",
@@ -13,6 +23,24 @@ const TYPE_PILLS: ("All" | JobType | "Remote")[] = [
   "Part-time",
   "Contract",
   "Freelance",
+];
+
+const DATE_OPTIONS: { value: DatePostedFilter; label: string }[] = [
+  { value: "any", label: "Any time" },
+  { value: "today", label: "Today" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+];
+
+const MIN_SALARY_OPTIONS = [
+  { value: "", label: "Any salary" },
+  { value: "20000", label: "Min $20k / year" },
+  { value: "30000", label: "Min $30k / year" },
+  { value: "40000", label: "Min $40k / year" },
+  { value: "50000", label: "Min $50k / year" },
+  { value: "60000", label: "Min $60k / year" },
+  { value: "80000", label: "Min $80k / year" },
+  { value: "100000", label: "Min $100k / year" },
 ];
 
 const PAGE_SIZE = 10;
@@ -45,19 +73,48 @@ export default function JobFilters({
   const [type, setType] = useState<(typeof TYPE_PILLS)[number]>(validType);
   const [category, setCategory] = useState("All");
   const [location, setLocation] = useState("All");
+  const [datePosted, setDatePosted] = useState<DatePostedFilter>("any");
+  const [hasSalaryOnly, setHasSalaryOnly] = useState(false);
+  const [minSalary, setMinSalary] = useState("");
+  const [sort, setSort] = useState<JobSort>("newest");
+  const [tag, setTag] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
 
   // 10 jobs per page; page 1 is the latest 10 (jobs arrive newest-first).
   // Picking a category (or any filter) shows that category's jobs, paged.
   const isFiltering =
-    query.trim() !== "" || type !== "All" || category !== "All" || location !== "All";
+    query.trim() !== "" ||
+    type !== "All" ||
+    category !== "All" ||
+    location !== "All" ||
+    datePosted !== "any" ||
+    hasSalaryOnly ||
+    minSalary !== "" ||
+    tag !== null;
   useEffect(() => {
     setPage(1);
-  }, [query, type, category, location]);
+  }, [query, type, category, location, datePosted, hasSalaryOnly, minSalary, tag]);
 
   function goToPage(n: number) {
     setPage(n);
+    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function clearAllFilters() {
+    setQuery("");
+    setType("All");
+    setCategory("All");
+    setLocation("All");
+    setDatePosted("any");
+    setHasSalaryOnly(false);
+    setMinSalary("");
+    setSort("newest");
+    setTag(null);
+  }
+
+  function handleTagClick(t: string) {
+    setTag(t);
     listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -69,7 +126,8 @@ export default function JobFilters({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return jobs.filter((j) => {
+    const minSalaryUsd = minSalary === "" ? null : Number(minSalary);
+    const matched = jobs.filter((j) => {
       if (q && !`${j.title} ${j.company} ${j.category}`.toLowerCase().includes(q)) return false;
       if (type === "Remote" && !j.remote) return false;
       if (type !== "All" && type !== "Remote" && j.type !== type) return false;
@@ -83,9 +141,17 @@ export default function JobFilters({
           return false;
         }
       }
+      if (!matchesDatePosted(j, datePosted)) return false;
+      if (!matchesSalary(j, { hasSalaryOnly, minSalaryUsd })) return false;
+      if (tag !== null) {
+        const wanted = tag.toLowerCase();
+        const inTags = j.tags.some((t) => t.toLowerCase() === wanted);
+        if (j.category.toLowerCase() !== wanted && !inTags) return false;
+      }
       return true;
     });
-  }, [jobs, query, type, category, location]);
+    return sortJobs(matched, sort);
+  }, [jobs, query, type, category, location, datePosted, hasSalaryOnly, minSalary, sort, tag]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -152,13 +218,72 @@ export default function JobFilters({
               </option>
             ))}
         </select>
+        <select
+          className="filter-select"
+          value={datePosted}
+          onChange={(e) => setDatePosted(e.target.value as DatePostedFilter)}
+          aria-label="Filter by date posted"
+        >
+          {DATE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="filter-select"
+          value={minSalary}
+          onChange={(e) => setMinSalary(e.target.value)}
+          aria-label="Filter by minimum salary"
+        >
+          {MIN_SALARY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={`pill ${hasSalaryOnly ? "active" : ""}`}
+          onClick={() => setHasSalaryOnly((v) => !v)}
+          aria-pressed={hasSalaryOnly}
+          title="Only show jobs that list a salary"
+        >
+          Has salary
+        </button>
+        <select
+          className="filter-select"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as JobSort)}
+          aria-label="Sort jobs"
+        >
+          <option value="newest">Newest first</option>
+          <option value="salary-desc">Salary: high → low</option>
+        </select>
       </div>
+
+      {tag !== null && (
+        <div className="filters" style={{ marginTop: 8 }} aria-label="Active tag filter">
+          <span style={{ fontSize: 14, color: "var(--muted)" }}>Tag:</span>
+          <button
+            type="button"
+            className="pill active"
+            onClick={() => setTag(null)}
+            title="Remove tag filter"
+          >
+            {tag} <X size={13} style={{ verticalAlign: "-2px" }} />
+          </button>
+        </div>
+      )}
 
       <p className="results-line">
         Showing <b>{start === 0 ? 0 : `${start}–${end}`}</b> of{" "}
         <b>{filtered.length}</b> fresher-friendly jobs
         {location === "Bangladesh" && filtered.length === 0
           ? " — no Bangladesh-based jobs in the live feed right now; most listings are remote / worldwide."
+          : ""}
+        {sort === "salary-desc" && filtered.length > 0
+          ? " — sorted by salary, highest first (jobs without salary listed last)."
           : ""}
       </p>
 
@@ -170,12 +295,7 @@ export default function JobFilters({
             type="button"
             className="btn btn-outline btn-sm"
             style={{ marginTop: 12 }}
-            onClick={() => {
-              setQuery("");
-              setType("All");
-              setCategory("All");
-              setLocation("All");
-            }}
+            onClick={clearAllFilters}
           >
             Clear all filters
           </button>
@@ -184,7 +304,7 @@ export default function JobFilters({
         <>
           <div className="job-list" ref={listRef}>
             {visible.map((j) => (
-              <JobCard key={j.id} job={j} />
+              <JobCard key={j.id} job={j} onTagClick={handleTagClick} />
             ))}
           </div>
           {totalPages > 1 && (

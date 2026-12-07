@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import ProfileNudge from "@/components/ProfileNudge";
 import { AuthProvider } from "@/components/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
+import { ThemeLanguageProvider } from "@/components/ThemeLanguageProvider";
 import { SITE_URL } from "@/lib/site";
 
 const OG_IMAGE = {
@@ -54,9 +55,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
+        {/* Pre-paint theme + language: applies the stored choice (or the
+            OS colour preference) before first paint so there is no
+            light-mode flash for dark-mode users. The provider in
+            components/ThemeLanguageProvider.tsx re-reads the same keys
+            on mount and keeps them in sync afterwards. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("freshhire-theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}if(t==="dark"){document.documentElement.classList.add("dark");}document.documentElement.style.colorScheme=t;var l=localStorage.getItem("freshhire-language");if(l==="bn"||l==="en"){document.documentElement.lang=l;}}catch(e){}})();`,
+          }}
+        />
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-C2MLB5KHNW"
           strategy="afterInteractive"
@@ -73,10 +84,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <ToastProvider>
-            <Header />
-            <ProfileNudge />
-            <main>{children}</main>
-            <Footer />
+            <ThemeLanguageProvider>
+              <Header />
+              <ProfileNudge />
+              <main>{children}</main>
+              <Footer />
+            </ThemeLanguageProvider>
           </ToastProvider>
         </AuthProvider>
       </body>

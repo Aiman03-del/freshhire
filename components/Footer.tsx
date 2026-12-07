@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { SOURCES } from "@/lib/jobs";
+import { useThemeLanguage } from "@/components/ThemeLanguageProvider";
 
 export default function Footer() {
+  const { t } = useThemeLanguage();
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -15,42 +20,39 @@ export default function Footer() {
                 FreshHire
               </span>
             </h3>
-            <p>
-              A job board only for freshers. Junior remote jobs and internships,
-              worldwide — no &ldquo;5 years of experience required&rdquo;.
-            </p>
+            <p>{t("footerTagline")}</p>
           </div>
           <div>
-            <h3>Explore</h3>
+            <h3>{t("footerExplore")}</h3>
             <ul>
               <li>
-                <Link href="/">All jobs</Link>
+                <Link href="/">{t("footerAllJobs")}</Link>
               </li>
               <li>
-                <Link href="/?type=Internship">Internships</Link>
+                <Link href="/?type=Internship">{t("navInternships")}</Link>
               </li>
               <li>
-                <Link href="/?type=Remote">Remote jobs</Link>
+                <Link href="/?type=Remote">{t("footerRemoteJobs")}</Link>
               </li>
               <li>
-                <Link href="/about">About</Link>
+                <Link href="/about">{t("navAbout")}</Link>
               </li>
               <li>
-                <Link href="/blog">Blog</Link>
+                <Link href="/blog">{t("navBlog")}</Link>
               </li>
               <li>
-                <Link href="/contact">Contact</Link>
+                <Link href="/contact">{t("navContact")}</Link>
               </li>
               <li>
-                <Link href="/privacy">Privacy Policy</Link>
+                <Link href="/privacy">{t("footerPrivacy")}</Link>
               </li>
               <li>
-                <Link href="/terms">Terms of Service</Link>
+                <Link href="/terms">{t("footerTerms")}</Link>
               </li>
             </ul>
           </div>
           <div>
-            <h3>Job sources</h3>
+            <h3>{t("footerSources")}</h3>
             <ul>
               {SOURCES.map((s) => (
                 <li key={s.name}>
@@ -60,14 +62,11 @@ export default function Footer() {
                 </li>
               ))}
             </ul>
-            <p style={{ marginTop: 10 }}>
-              Listings link to the original posting. Apply on the source site.
-            </p>
+            <p style={{ marginTop: 10 }}>{t("footerSourcesNote")}</p>
           </div>
         </div>
         <div className="footer-bottom">
-          © {new Date().getFullYear()} FreshHire — freshhirehub.com. Jobs are
-          aggregated from public job boards and belong to their posters.
+          {t("footerCopyright", { year: new Date().getFullYear() })}
         </div>
       </div>
     </footer>
