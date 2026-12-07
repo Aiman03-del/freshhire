@@ -15,7 +15,7 @@ interface Props {
 
 async function uploadCv(file: File, token: string): Promise<string> {
   // Client-side type/size checks (M2). Cloudinary enforces the signed
-  // resource_type + allowed_formats server-side.
+  // allowed_formats server-side.
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
     throw new Error("CV must be a PDF file.");
   }
@@ -34,13 +34,18 @@ async function uploadCv(file: File, token: string): Promise<string> {
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
   form.append("folder", folder);
-  form.append("resource_type", resource_type);
   form.append("allowed_formats", allowed_formats);
   const upRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resource_type}/upload`, {
     method: "POST",
     body: form,
   });
-  if (!upRes.ok) throw new Error("Upload failed. Try a smaller file.");
+  if (!upRes.ok) {
+    // 401/403 means Cloudinary rejected the signature, not the file size.
+    if (upRes.status === 401 || upRes.status === 403) {
+      throw new Error("Upload was rejected. Try again.");
+    }
+    throw new Error("Upload failed. Try again.");
+  }
   const up = await upRes.json();
   return up.secure_url as string;
 }

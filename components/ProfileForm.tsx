@@ -19,8 +19,11 @@ async function uploadToCloudinary(
 ): Promise<string> {
   const kind = folder === "freshhire/cv" ? "cv" : "avatar";
   // Client-side type/size checks (M2). Cloudinary enforces the signed
-  // resource_type + allowed_formats server-side; size has no signed
-  // parameter, so this check is the only size gate.
+  // allowed_formats server-side; size has no signed parameter, so this
+  // check is the only size gate. NOTE: do NOT send resource_type in the
+  // form body — it travels in the endpoint URL and Cloudinary excludes
+  // it from the signature; sending it breaks nothing but is not part of
+  // the signed request.
   if (kind === "avatar") {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       throw new Error("Photo must be a JPG, PNG or WebP image.");
@@ -48,10 +51,15 @@ async function uploadToCloudinary(
   form.append("timestamp", String(timestamp));
   form.append("signature", signature);
   form.append("folder", folder);
-  form.append("resource_type", resource_type);
   form.append("allowed_formats", allowed_formats);
   const upRes = await fetch(endpoint, { method: "POST", body: form });
-  if (!upRes.ok) throw new Error("Upload failed. Try a smaller file.");
+  if (!upRes.ok) {
+    // 401/403 means Cloudinary rejected the signature, not the file size.
+    if (upRes.status === 401 || upRes.status === 403) {
+      throw new Error("Upload was rejected. Try again.");
+    }
+    throw new Error("Upload failed. Try again.");
+  }
   const json = await upRes.json();
   return json.secure_url as string;
 }

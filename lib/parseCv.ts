@@ -1,17 +1,24 @@
 import * as pdfjs from "pdfjs-dist";
 
-// pdfjs-dist v6 worker: a version-matched CDN URL. The old code pointed
-// at a pdf.js 3.11.174 CDN copy, and v6 refuses a mismatched worker:
-//   "The API version 6.5.438 does not match the Worker version 3.11.174"
-// NOTE: `new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url)`
-// was tried first (the documented bundler approach), but Next.js 14's
-// webpack emits the worker as a static asset and Terser then fails the
-// build ("'import.meta' cannot be used outside of module code"). A plain
-// CDN string is never bundled, so the build stays green. jsDelivr serves
-// any published npm version with CORS enabled, so the worker loads
-// cross-origin. Keep the version in sync with package.json (6.5.438).
-pdfjs.GlobalWorkerOptions.workerSrc =
+// pdfjs-dist v6 worker, self-hosted at /public/pdf.worker.min.mjs.
+// The previous version loaded the worker from the jsDelivr CDN, but a
+// browser that cannot fetch the CDN file (blocked/slow network) fails the
+// whole parse with:
+//   "Failed to fetch dynamically imported module:
+//    https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs"
+// — reproduced in headless Chromium, and the exact error behind the live
+// "Could not read this CV file" toast (Dec 7 2026). A same-origin worker
+// needs no CDN fetch at all: pdfjs creates `new Worker("/pdf.worker…",
+// {type:"module"})` directly, and even the fake-worker fallback imports
+// the same local file. The CDN URL is kept only as a one-time fallback
+// if the local file ever fails to load. Keep the local file in sync with
+// package.json (6.5.438): copy node_modules/pdfjs-dist/build/
+// pdf.worker.min.mjs to public/pdf.worker.min.mjs on every pdfjs upgrade.
+const LOCAL_WORKER_SRC = "/pdf.worker.min.mjs";
+const CDN_WORKER_SRC =
   "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+
+pdfjs.GlobalWorkerOptions.workerSrc = LOCAL_WORKER_SRC;
 
 export interface ParsedCv {
   name?: string;
@@ -275,7 +282,27 @@ function extractPageText(content: TextContent): string {
 /** Read a CV/resume PDF and pull out profile fields (best effort — the user reviews before saving). */
 export async function parseCv(file: File): Promise<ParsedCv> {
   const buf = await file.arrayBuffer();
-  const task = pdfjs.getDocument({ data: new Uint8Array(buf) });
+  const data = new Uint8Array(buf);
+  try {
+    return await runParse(data);
+  } catch (err) {
+    // Local worker failed (e.g. the file is missing from the deploy) —
+    // retry once with the CDN worker before giving up.
+    if (pdfjs.GlobalWorkerOptions.workerSrc !== CDN_WORKER_SRC) {
+      pdfjs.GlobalWorkerOptions.workerSrc = CDN_WORKER_SRC;
+      try {
+        return await runParse(data);
+      } catch (retryErr) {
+        pdfjs.GlobalWorkerOptions.workerSrc = LOCAL_WORKER_SRC;
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
+}
+
+async function runParse(data: Uint8Array): Promise<ParsedCv> {
+  const task = pdfjs.getDocument({ data });
   try {
     const pdf = await task.promise;
     let text = "";
