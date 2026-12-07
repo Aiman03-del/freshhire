@@ -4,6 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
+import { parseCv } from "@/lib/parseCv";
+import {
+  completionPercent,
+  missingSlots,
+  type ProfileRow,
+} from "@/lib/profileCompletion";
 
 async function uploadToCloudinary(
   file: File,
@@ -33,11 +40,10 @@ async function uploadToCloudinary(
 
 export default function ProfileForm() {
   const { user, loading } = useAuth();
+  const { toast } = useToast();
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   const [displayName, setDisplayName] = useState("");
   const [headline, setHeadline] = useState("");
@@ -49,6 +55,19 @@ export default function ProfileForm() {
   const [cvLink, setCvLink] = useState("");
   const avatarInput = useRef<HTMLInputElement>(null);
   const cvInput = useRef<HTMLInputElement>(null);
+
+  const row: ProfileRow = {
+    avatar_url: avatarUrl,
+    display_name: displayName,
+    headline,
+    bio,
+    skills,
+    location,
+    cv_url: cvUrl,
+    cv_link: cvLink,
+  };
+  const percent = completionPercent(row);
+  const missing = missingSlots(row);
 
   useEffect(() => {
     if (!user) {
@@ -98,8 +117,6 @@ export default function ProfileForm() {
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError("");
-    setMessage("");
     const { error } = await getSupabase()
       .from("profiles")
       .upsert(
@@ -117,15 +134,48 @@ export default function ProfileForm() {
         { onConflict: "user_id" }
       );
     setBusy(false);
-    if (error) setError("Could not save. Try again.");
-    else setMessage("Profile saved!");
+    if (error) toast("Could not save. Try again.", "error");
+    else toast("Profile saved!");
   }
 
   async function handleFile(file: File | undefined, kind: "avatar" | "cv") {
     if (!file || !user) return;
     setUploading(kind);
-    setError("");
     try {
+      // CV: read the PDF first and auto-fill empty profile fields from it.
+      if (kind === "cv") {
+        try {
+          const parsed = await parseCv(file);
+          const filled: string[] = [];
+          if (parsed.name && !displayName.trim()) {
+            setDisplayName(parsed.name);
+            filled.push("name");
+          }
+          if (parsed.headline && !headline.trim()) {
+            setHeadline(parsed.headline);
+            filled.push("headline");
+          }
+          if (parsed.bio && !bio.trim()) {
+            setBio(parsed.bio);
+            filled.push("bio");
+          }
+          if (parsed.skills && !skills.trim()) {
+            setSkills(parsed.skills);
+            filled.push("skills");
+          }
+          if (parsed.location && !location.trim()) {
+            setLocation(parsed.location);
+            filled.push("location");
+          }
+          if (filled.length > 0) {
+            toast(`Filled from your CV: ${filled.join(", ")} — check and press Save profile.`);
+          } else {
+            toast("Could not read details from this CV — fill in the fields below.", "error");
+          }
+        } catch {
+          toast("Could not read this CV file — fill in the fields below.", "error");
+        }
+      }
       const { data } = await getSupabase().auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Log in again and try.");
@@ -134,11 +184,15 @@ export default function ProfileForm() {
         kind === "avatar" ? "freshhire/avatars" : "freshhire/cv",
         token
       );
-      if (kind === "avatar") setAvatarUrl(url);
-      else setCvUrl(url);
-      setMessage(kind === "avatar" ? "Photo uploaded — press Save profile." : "CV uploaded — press Save profile.");
+      if (kind === "avatar") {
+        setAvatarUrl(url);
+        toast("Photo uploaded — press Save profile.");
+      } else {
+        setCvUrl(url);
+        toast("CV uploaded — press Save profile.");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      toast(err instanceof Error ? err.message : "Upload failed.", "error");
     } finally {
       setUploading("");
     }
@@ -146,6 +200,15 @@ export default function ProfileForm() {
 
   return (
     <div className="auth-box">
+      <div className="completion">
+        <div className="completion-head">
+          <b>Your profile is {percent}% complete</b>
+          {percent < 100 && <span> — {missing.join(" · ")}</span>}
+        </div>
+        <span className="completion-bar">
+          <span style={{ width: `${percent}%` }} />
+        </span>
+      </div>
       <form onSubmit={save} className="auth-form">
         <div>
           <label>Profile photo</label>
@@ -193,7 +256,7 @@ export default function ProfileForm() {
           <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Chattogram, Bangladesh" />
         </label>
         <div>
-          <label>CV file (PDF)</label>
+          <label>CV file (PDF) — we fill your profile from it automatically</label>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 6, flexWrap: "wrap" }}>
             <button
               type="button"
@@ -225,8 +288,6 @@ export default function ProfileForm() {
           {busy ? "Saving…" : "Save profile"}
         </button>
       </form>
-      {error && <p className="auth-error">{error}</p>}
-      {message && <p className="auth-message">{message}</p>}
       <p className="auth-note">
         Signed in as <b>{user.email}</b>. Your photo and CV are stored on
         Cloudinary (free tier); only the links are kept in FreshHire.

@@ -4,14 +4,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
 
 export default function AlertForm() {
   const { user, loading } = useAuth();
+  const { toast } = useToast();
   const [keywords, setKeywords] = useState("");
   const [hasAlert, setHasAlert] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (!user) {
@@ -36,15 +37,14 @@ export default function AlertForm() {
     e.preventDefault();
     if (!user) return;
     setBusy(true);
-    setMessage("");
     const { error } = await getSupabase()
       .from("job_alerts")
       .upsert({ user_id: user.id, email: user.email!, keywords }, { onConflict: "user_id" });
     setBusy(false);
-    if (error) setMessage("Could not save. Try again.");
+    if (error) toast("Could not save. Try again.", "error");
     else {
       setHasAlert(true);
-      setMessage("Done! You will get an email when matching new jobs appear.");
+      toast("Done! You will get an email when matching new jobs appear.");
     }
   }
 
@@ -55,7 +55,7 @@ export default function AlertForm() {
     setBusy(false);
     setHasAlert(false);
     setKeywords("");
-    setMessage("Unsubscribed. You will not get job alert emails.");
+    toast("Unsubscribed. You will not get job alert emails.");
   }
 
   if (loading || !loaded)
@@ -108,7 +108,6 @@ export default function AlertForm() {
           Turn off alerts
         </button>
       )}
-      {message && <p className="auth-message">{message}</p>}
     </div>
   );
 }

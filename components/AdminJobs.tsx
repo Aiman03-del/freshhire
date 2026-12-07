@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
 
 interface PendingJob {
   id: string;
@@ -21,10 +22,10 @@ interface PendingJob {
 
 export default function AdminJobs() {
   const { user, loading } = useAuth();
+  const { toast } = useToast();
   const [jobs, setJobs] = useState<PendingJob[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState("");
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (!user) {
@@ -67,9 +68,9 @@ export default function AdminJobs() {
     setBusyId("");
     if (res.ok) {
       setJobs((rows) => rows.filter((r) => r.id !== id));
-      setMessage(action === "approve" ? "Approved — the job is now live." : "Rejected.");
+      toast(action === "approve" ? "Approved — the job is now live." : "Rejected.");
     } else {
-      setMessage("Could not update. Try again.");
+      toast("Could not update. Try again.", "error");
     }
   }
 
@@ -105,7 +106,6 @@ export default function AdminJobs() {
 
   return (
     <div>
-      {message && <p className="auth-message">{message}</p>}
       <div className="job-list">
         {jobs.map((job) => (
           <div key={job.id} className="job-card">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
 
 interface Props {
   job: { id: string; title: string; company: string; url: string };
@@ -13,6 +14,7 @@ interface Props {
 /** Save / unsave a job for the logged-in user. Logged-out users go to /login. */
 export default function SaveJobButton({ job }: Props) {
   const { user, loading } = useAuth();
+  const { toast } = useToast();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -57,6 +59,7 @@ export default function SaveJobButton({ job }: Props) {
           .eq("user_id", user!.id)
           .eq("job_id", job.id);
         setSaved(false);
+        toast("Removed from saved jobs.");
       } else {
         const { error } = await supabase.from("saved_jobs").insert({
           user_id: user!.id,
@@ -65,7 +68,12 @@ export default function SaveJobButton({ job }: Props) {
           company: job.company,
           job_url: job.url,
         });
-        if (!error) setSaved(true);
+        if (!error) {
+          setSaved(true);
+          toast("Job saved.");
+        } else {
+          toast("Could not save. Try again.", "error");
+        }
       }
     } finally {
       setBusy(false);

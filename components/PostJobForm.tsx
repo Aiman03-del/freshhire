@@ -4,12 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
 import { CATEGORIES } from "@/lib/jobs";
 
 const TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"];
 
 export default function PostJobForm() {
   const { user, loading } = useAuth();
+  const { toast } = useToast();
   const [companyName, setCompanyName] = useState("");
   const [companyWebsite, setCompanyWebsite] = useState("");
   const [companyGithub, setCompanyGithub] = useState("");
@@ -27,8 +29,6 @@ export default function PostJobForm() {
   const [applyUrl, setApplyUrl] = useState("");
   const [applyEmail, setApplyEmail] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) {
@@ -82,8 +82,6 @@ export default function PostJobForm() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError("");
-    setMessage("");
     try {
       const supabase = getSupabase();
       const { error: profileError } = await supabase.from("profiles").upsert(
@@ -115,7 +113,7 @@ export default function PostJobForm() {
       });
       if (jobError) throw jobError;
 
-      setMessage(
+      toast(
         "Submitted! Your job is waiting for review — it will appear on FreshHire once the admin approves it."
       );
       setTitle("");
@@ -124,7 +122,7 @@ export default function PostJobForm() {
       setApplyUrl("");
       setApplyEmail("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      toast(err instanceof Error ? err.message : "Something went wrong. Try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -269,8 +267,6 @@ export default function PostJobForm() {
           {busy ? "Submitting…" : "Submit job for review"}
         </button>
       </form>
-      {error && <p className="auth-error">{error}</p>}
-      {message && <p className="auth-message">{message}</p>}
     </div>
   );
 }

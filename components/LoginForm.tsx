@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/Toast";
 import { SITE_URL } from "@/lib/site";
 
 // Only allow in-site redirects after log in.
@@ -16,6 +17,7 @@ function safeNext(raw: string | null): string | null {
 
 export default function LoginForm() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = safeNext(searchParams.get("next"));
@@ -24,8 +26,6 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   // Already logged in and came from a protected page → go straight there.
   useEffect(() => {
@@ -56,8 +56,6 @@ export default function LoginForm() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError("");
-    setMessage("");
     try {
       const supabase = getSupabase();
       if (mode === "signup") {
@@ -67,17 +65,18 @@ export default function LoginForm() {
           options: { emailRedirectTo: `${SITE_URL}/login` },
         });
         if (error) throw error;
-        setMessage(
+        toast(
           "Account created! Check your email and click the confirmation link, then log in here."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        toast("Welcome back!");
         router.push(next ?? "/saved");
         router.refresh();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      toast(err instanceof Error ? err.message : "Something went wrong. Try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -85,7 +84,6 @@ export default function LoginForm() {
 
   async function signInWithGoogle() {
     setBusy(true);
-    setError("");
     try {
       const { error } = await getSupabase().auth.signInWithOAuth({
         provider: "google",
@@ -95,7 +93,7 @@ export default function LoginForm() {
       });
       if (error) throw error;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed. Try email login.");
+      toast(err instanceof Error ? err.message : "Google sign-in failed. Try email login.", "error");
       setBusy(false);
     }
   }
@@ -174,9 +172,6 @@ export default function LoginForm() {
           {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>
-
-      {error && <p className="auth-error">{error}</p>}
-      {message && <p className="auth-message">{message}</p>}
 
       <p className="auth-note">
         New here? Use <b>Create account</b> — we will email you a confirmation

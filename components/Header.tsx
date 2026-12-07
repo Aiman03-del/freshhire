@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { Bell, Bookmark, Briefcase, ChevronDown, LogOut, Menu, User, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { getSupabase } from "@/lib/supabase";
+import { completionPercent } from "@/lib/profileCompletion";
 
 const PUBLIC_LINKS = [
   { href: "/", label: "Jobs" },
@@ -22,11 +24,53 @@ const AUTH_LINKS = [
   { href: "/profile", label: "Profile" },
 ];
 
+// Admin account (job approvals live at /admin).
+const ADMIN_EMAIL = "aimanuddin003@gmail.com";
+
 export default function Header() {
   const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
   const links = user ? [...PUBLIC_LINKS, ...AUTH_LINKS] : PUBLIC_LINKS;
+  const isAdmin = user?.email === ADMIN_EMAIL;
+
+  // Close the profile menu on outside click or Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  // Profile completion for the dropdown.
+  useEffect(() => {
+    if (!user) {
+      setPercent(null);
+      return;
+    }
+    getSupabase()
+      .from("profiles")
+      .select("avatar_url, display_name, headline, bio, skills, location, cv_url, cv_link")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        setPercent(completionPercent(data));
+      });
+  }, [user, pathname]);
 
   return (
     <header className="site-header">
@@ -54,24 +98,64 @@ export default function Header() {
 
         {!loading &&
           (user ? (
-            <>
-              <Link
-                href="/profile"
-                className="header-avatar"
-                title={user.email ?? "My profile"}
-                onClick={() => setOpen(false)}
-              >
-                {(user.email ?? "F")[0].toUpperCase()}
-              </Link>
+            <div className="profile-menu" ref={menuRef}>
               <button
                 type="button"
-                className="btn btn-outline btn-sm header-cta"
-                onClick={() => signOut()}
-                title={user.email ?? "Log out"}
+                className="header-avatar profile-menu-btn"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                title={user.email ?? "My account"}
               >
-                <LogOut size={15} /> Log out
+                {(user.email ?? "F")[0].toUpperCase()}
+                <ChevronDown size={13} />
               </button>
-            </>
+              {menuOpen && (
+                <div className="profile-dropdown" role="menu">
+                  <div className="profile-dropdown-head">
+                    <span className="profile-dropdown-email">{user.email}</span>
+                    {percent !== null && (
+                      <>
+                        <span className="profile-dropdown-bar">
+                          <span style={{ width: `${percent}%` }} />
+                        </span>
+                        <span className="profile-dropdown-percent">
+                          Profile {percent}% complete
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <Link href="/profile" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    <User size={16} /> My profile
+                  </Link>
+                  <Link href="/saved" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    <Bookmark size={16} /> Saved jobs
+                  </Link>
+                  <Link href="/alerts" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    <Bell size={16} /> Job alerts
+                  </Link>
+                  <Link href="/post-a-job" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    <Briefcase size={16} /> Post a job
+                  </Link>
+                  {isAdmin && (
+                    <Link href="/admin" role="menuitem" onClick={() => setMenuOpen(false)}>
+                      <Briefcase size={16} /> Review jobs
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="profile-dropdown-logout"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      signOut();
+                    }}
+                  >
+                    <LogOut size={16} /> Log out
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <Link href="/login" className="btn btn-primary btn-sm header-cta">
               Log in
