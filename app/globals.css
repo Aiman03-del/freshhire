@@ -1135,3 +1135,31 @@ button {
   font-size: 16px;
   text-align: left;
 }
+
+/* Show/hide password */
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  padding-right: 44px !important;
+}
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--faint);
+}
+.password-toggle:hover {
+  color: var(--ink);
+  background: var(--bg-soft);
+}
