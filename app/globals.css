@@ -647,3 +647,68 @@ button {
   color: var(--ink);
   font-size: 19px;
 }
+
+/* Share buttons */
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.share-label {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  margin-right: 4px;
+}
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 7px 13px;
+}
+.share-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* 404 page */
+.not-found {
+  text-align: center;
+  padding-top: 72px;
+}
+.not-found-code {
+  margin: 0;
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+.not-found h1 {
+  margin: 12px 0;
+}
+.not-found > p {
+  max-width: 520px;
+  margin: 0 auto 24px;
+}
+.not-found-search {
+  margin: 0 auto 24px;
+}
+.not-found-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

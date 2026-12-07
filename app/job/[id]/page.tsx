@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Clock, ExternalLink, MapPin, Wallet } from "lucide-react";
 import JobCard from "@/components/JobCard";
+import ShareButtons from "@/components/ShareButtons";
 import { fetchAllJobs, getJobById, sanitizeHtml, timeAgo } from "@/lib/jobs";
 import { buildJobPostingJsonLd } from "@/lib/jsonld";
 import { SITE_URL } from "@/lib/site";
@@ -107,6 +108,8 @@ export default async function JobDetailPage({ params }: { params: { id: string }
           Browse more jobs
         </Link>
       </div>
+
+      <ShareButtons title={`${job.title} at ${job.company}`} url={`${SITE_URL}/job/${job.id}`} />
 
       <div className="detail-box">
         <h2>About this job</h2>
