@@ -553,6 +553,45 @@ button {
   padding-left: 22px;
 }
 
+/* Blog */
+.blog-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.article-card {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  background: #fff;
+  color: var(--ink);
+}
+.article-card:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.article-card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: var(--ink);
+}
+.article-card p {
+  margin: 0;
+}
+.article-meta {
+  color: var(--faint);
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+.article-read-more {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--line);
