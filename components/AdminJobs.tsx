@@ -41,6 +41,7 @@ export default function AdminJobs() {
   const [apps, setApps] = useState<Record<string, Application[]>>({});
   const [appsOpen, setAppsOpen] = useState<Record<string, boolean>>({});
   const [appsBusy, setAppsBusy] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!user) {
@@ -116,8 +117,13 @@ export default function AdminJobs() {
     }
   }
 
-  async function removeJob(id: string, title: string) {
-    if (!window.confirm(`Delete "${title}"? This removes it from the site.`)) return;
+  async function removeJob(id: string) {
+    // Two-click inline confirm: the browser's native confirm() dialog cannot
+    // be confirmed by automation and is bad UX on mobile too.
+    if (!confirmDelete[id]) {
+      setConfirmDelete((m) => ({ ...m, [id]: true }));
+      return;
+    }
     setBusyId(id);
     const supabase = getSupabase();
     const { data } = await supabase.auth.getSession();
@@ -287,10 +293,19 @@ export default function AdminJobs() {
                     type="button"
                     className="btn btn-outline btn-sm"
                     disabled={busyId === job.id}
-                    onClick={() => removeJob(job.id, job.title)}
+                    onClick={() => removeJob(job.id)}
                   >
-                    Delete
+                    {confirmDelete[job.id] ? "Confirm delete?" : "Delete"}
                   </button>
+                  {confirmDelete[job.id] && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setConfirmDelete((m) => ({ ...m, [job.id]: false }))}
+                    >
+                      Cancel
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"

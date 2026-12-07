@@ -99,19 +99,20 @@ export async function GET(req: Request) {
   if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
   const isOwner = job.user_id === user.id;
   const isAdmin = user.email === process.env.ADMIN_EMAIL;
-  if (isOwner || isAdmin) {
-    const { data } = await admin
-      .from("applications")
-      .select("id, applicant_name, applicant_email, cv_url, message, created_at")
-      .eq("posted_job_id", jobId)
-      .order("created_at", { ascending: false });
-    return NextResponse.json({ applications: data ?? [] });
-  }
   const { data: mine } = await admin
     .from("applications")
     .select("id")
     .eq("posted_job_id", jobId)
     .eq("applicant_id", user.id)
     .maybeSingle();
-  return NextResponse.json({ applied: Boolean(mine) });
+  const applied = Boolean(mine);
+  if (isOwner || isAdmin) {
+    const { data } = await admin
+      .from("applications")
+      .select("id, applicant_name, applicant_email, cv_url, message, created_at")
+      .eq("posted_job_id", jobId)
+      .order("created_at", { ascending: false });
+    return NextResponse.json({ applied, applications: data ?? [] });
+  }
+  return NextResponse.json({ applied });
 }
