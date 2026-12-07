@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { getServerUser } from "@/lib/supabaseServer";
 import { rateLimit } from "@/lib/rateLimit";
 import { CV_BUCKET } from "@/lib/cvStore";
 
@@ -16,18 +17,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-async function getUser(req: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-  const client = createClient(url, anonKey, { auth: { persistSession: false } });
-  const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user) return null;
-  return data.user;
-}
-
 function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,7 +25,9 @@ function serviceClient() {
 }
 
 export async function POST(req: Request) {
-  const user = await getUser(req);
+  // Cookie session first (browser), Bearer token as fallback (fetch
+  // clients that attach one) — see lib/supabaseServer.ts.
+  const user = await getServerUser(req);
   if (!user) return NextResponse.json({ error: "Log in to upload a CV." }, { status: 401 });
   if (!rateLimit(`cv-upload:user:${user.id}`, 10, 3600_000)) {
     return NextResponse.json({ error: "Too many uploads. Try again later." }, { status: 429 });

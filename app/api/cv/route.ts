@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { getServerUser } from "@/lib/supabaseServer";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import {
   CV_BUCKET,
@@ -28,18 +29,6 @@ import { verifyCvViewToken } from "@/lib/cvToken";
 //   the owner re-uploads once from their profile.
 export const dynamic = "force-dynamic";
 
-async function getUser(req: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-  const client = createClient(url, anonKey, { auth: { persistSession: false } });
-  const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user) return null;
-  return data.user;
-}
-
 function serviceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -66,7 +55,9 @@ export async function GET(req: Request) {
   }
 
   // Authorization: signed email token first (no login needed), then the
-  // logged-in session (owner / admin / job owner).
+  // logged-in session (owner / admin / job owner). The session is read
+  // from cookies, so a plain link click works; a Bearer token is also
+  // accepted (see lib/supabaseServer.ts).
   const expRaw = params.get("exp");
   const token = params.get("token") ?? "";
   const exp = expRaw ? Number(expRaw) : NaN;
@@ -74,7 +65,7 @@ export async function GET(req: Request) {
   if (expRaw && token && verifyCvViewToken(stored, exp, token)) {
     authorized = true;
   } else {
-    const user = await getUser(req);
+    const user = await getServerUser(req);
     if (!user) return NextResponse.json({ error: "Log in to view this CV." }, { status: 401 });
     const ip = clientIp(req);
     if (
