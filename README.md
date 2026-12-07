@@ -35,5 +35,5 @@ npm run dev
 ## Deploy
 
 Next.js 14 (App Router) on Vercel. The live site is
-https://freshhire.vercel.app/ — the custom domain freshhirehub.com is
+https://freshhirehub.vercel.app/ — the custom domain freshhirehub.com is
 reserved for later.
