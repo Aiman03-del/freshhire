@@ -1228,30 +1228,44 @@ button {
 /* ---------- Profile dropdown (hand-built, no library) ---------- */
 .profile-menu {
   position: relative;
-  display: none;
-}
-@media (min-width: 768px) {
-  .profile-menu {
-    display: block;
-  }
+  display: block;
+  flex: none;
 }
 .profile-menu-btn {
-  border: none;
-  cursor: pointer;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: var(--bg-soft);
   padding: 0;
-  gap: 3px;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
-.profile-menu-btn .header-avatar,
-button.header-avatar {
+.profile-menu-btn:hover,
+.profile-menu-btn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.profile-menu-btn .header-avatar {
+  width: 100%;
+  height: 100%;
   border: none;
-  cursor: pointer;
-  padding: 0;
+}
+.header-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .profile-dropdown {
   position: absolute;
   right: 0;
   top: calc(100% + 10px);
-  width: 264px;
+  width: min(264px, calc(100vw - 24px));
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -1330,6 +1344,7 @@ button.header-avatar {
 .profile-nudge-inner {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding-top: 10px;
   padding-bottom: 10px;

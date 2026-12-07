@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Bookmark, Briefcase, ChevronDown, LogOut, Menu, User, X } from "lucide-react";
+import { Bell, Bookmark, Briefcase, LogOut, Menu, User, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { getSupabase } from "@/lib/supabase";
 import { completionPercent } from "@/lib/profileCompletion";
@@ -31,6 +31,8 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [percent, setPercent] = useState<number | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
@@ -56,10 +58,12 @@ export default function Header() {
     };
   }, [menuOpen]);
 
-  // Profile completion for the dropdown.
+  // Profile completion + avatar for the dropdown.
   useEffect(() => {
     if (!user) {
       setPercent(null);
+      setAvatarUrl("");
+      setDisplayName("");
       return;
     }
     getSupabase()
@@ -69,6 +73,8 @@ export default function Header() {
       .maybeSingle()
       .then(({ data }) => {
         setPercent(completionPercent(data));
+        setAvatarUrl((data?.avatar_url as string) ?? "");
+        setDisplayName((data?.display_name as string) ?? "");
       });
   }, [user, pathname]);
 
@@ -101,14 +107,19 @@ export default function Header() {
             <div className="profile-menu" ref={menuRef}>
               <button
                 type="button"
-                className="header-avatar profile-menu-btn"
+                className="profile-menu-btn"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
                 title={user.email ?? "My account"}
               >
-                {(user.email ?? "F")[0].toUpperCase()}
-                <ChevronDown size={13} />
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="header-avatar-img" />
+                ) : (
+                  <span className="header-avatar">
+                    {(displayName || user.email || "F")[0].toUpperCase()}
+                  </span>
+                )}
               </button>
               {menuOpen && (
                 <div className="profile-dropdown" role="menu">
