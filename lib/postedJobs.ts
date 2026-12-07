@@ -21,6 +21,18 @@ export interface PostedJobRow {
 
 const VALID_TYPES: JobType[] = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"];
 
+// Employer-posted jobs must never come from a stale cache: an approved job
+// has to show up on the home page on the very next request, not after some
+// hourly cache expires. Next.js otherwise caches the Supabase REST calls.
+function freshClient(url: string, anonKey: string) {
+  const noStoreFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    fetch(input, { ...init, cache: "no-store" });
+  return createClient(url, anonKey, {
+    auth: { persistSession: false },
+    global: { fetch: noStoreFetch },
+  });
+}
+
 function toJob(
   row: PostedJobRow,
   profile?: { company_website?: string | null; company_github?: string | null; company_linkedin?: string | null } | null
@@ -62,7 +74,7 @@ export async function fetchPostedJobs(): Promise<Job[]> {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return [];
   try {
-    const client = createClient(url, anonKey, { auth: { persistSession: false } });
+    const client = freshClient(url, anonKey);
     const { data, error } = await client
       .from("posted_jobs")
       .select("*")
@@ -90,7 +102,7 @@ export async function getPostedJobById(uuid: string): Promise<Job | null> {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
   try {
-    const client = createClient(url, anonKey, { auth: { persistSession: false } });
+    const client = freshClient(url, anonKey);
     const { data, error } = await client
       .from("posted_jobs")
       .select("*")
