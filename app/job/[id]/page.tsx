@@ -115,8 +115,14 @@ export default async function JobDetailPage({ params }: { params: { id: string }
 
       <div className="detail-actions">
         {/* External apply: the button names where the application happens.
-            Email-only jobs use Easy Apply below instead of a mail link. */}
-        {!job.url.startsWith("mailto:") && (
+            Email-only jobs use Easy Apply (a modal) instead of a mail link. */}
+        {job.url.startsWith("mailto:") && job.id.startsWith("posted-") ? (
+          <ApplyForm
+            postedJobId={job.id.replace(/^posted-/, "")}
+            jobTitle={job.title}
+            company={job.company}
+          />
+        ) : (
           <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
             {job.source === "FreshHire" ? `Apply on ${job.company}` : `Apply on ${job.source}`}{" "}
             <ExternalLink size={16} />
@@ -127,14 +133,6 @@ export default async function JobDetailPage({ params }: { params: { id: string }
         </Link>
         <SaveJobButton job={{ id: job.id, title: job.title, company: job.company, url: job.url }} />
       </div>
-
-      {job.url.startsWith("mailto:") && job.id.startsWith("posted-") && (
-        <ApplyForm
-          postedJobId={job.id.replace(/^posted-/, "")}
-          jobTitle={job.title}
-          company={job.company}
-        />
-      )}
 
       {job.companyLinks &&
         (job.companyLinks.website || job.companyLinks.github || job.companyLinks.linkedin) && (

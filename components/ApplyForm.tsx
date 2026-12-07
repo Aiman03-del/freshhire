@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
@@ -38,7 +38,9 @@ async function uploadCv(file: File, token: string): Promise<string> {
 export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
   const { user, loading } = useAuth();
   const { toast } = useToast();
+  const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"checking" | "ready" | "applied">("checking");
+  const [sent, setSent] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [cvUrl, setCvUrl] = useState("");
@@ -46,6 +48,7 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (loading || !user) return;
@@ -79,45 +82,20 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
     })();
   }, [loading, user, postedJobId]);
 
-  if (loading || status === "checking") {
-    return (
-      <div className="loading-wrap" role="status" aria-label="Loading">
-        <span className="spinner" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="apply-box">
-        <div className="apply-head">
-          <span className="apply-badge">Easy Apply</span>
-          <h2>Apply for {jobTitle}</h2>
-        </div>
-        <p>
-          Apply right here on FreshHire — your application goes straight to {company}, no external
-          site, no email app.
-        </p>
-        <Link href={`/login?next=/job/posted-${postedJobId}`} className="btn btn-primary">
-          Log in to apply
-        </Link>
-      </div>
-    );
-  }
-
-  if (status === "applied") {
-    return (
-      <div className="apply-box">
-        <div className="apply-head">
-          <span className="apply-badge applied">Applied ✓</span>
-          <h2>Application sent</h2>
-        </div>
-        <p>
-          You already applied for {jobTitle} at {company}. The employer has your application.
-        </p>
-      </div>
-    );
-  }
+  // Close on Escape and lock page scroll while the modal is open.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open ]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -156,6 +134,7 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
       if (!res.ok) throw new Error(json?.error ?? "Could not send your application.");
       toast("Application sent — the employer has your CV.");
       setStatus("applied");
+      setSent(true);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not send your application.", "error");
     } finally {
@@ -164,55 +143,129 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
     }
   }
 
-  return (
-    <form className="apply-box" onSubmit={submit}>
-      <div className="apply-head">
-        <span className="apply-badge">Easy Apply</span>
-        <h2>Apply for {jobTitle}</h2>
-      </div>
-      <p>
-        Apply right here — your application goes straight to {company}. No external site, no email
-        app needed.
-      </p>
-      <div className="apply-row">
-        <label>
-          <span>Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
-        <label>
-          <span>Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-      </div>
-      <div className="apply-cv">
-        <span className="apply-cv-title">CV (PDF)</span>
-        {cvUrl && !cvFile ? (
-          <span className="apply-cv-file">
-            Using the CV on your profile.{" "}
-            <a href={cvUrl} target="_blank" rel="noopener noreferrer">
-              View CV
-            </a>{" "}
-            — or pick a different file below.
-          </span>
-        ) : (
-          <span className="apply-cv-file">Upload your CV as a PDF — the employer gets it with your application.</span>
-        )}
-        <input type="file" accept="application/pdf" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
-        {cvFile && <span className="apply-cv-picked">Selected: {cvFile.name}</span>}
-      </div>
-      <label>
-        <span>Message to the employer (optional)</span>
-        <textarea
-          rows={3}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="Why are you a good fit?"
-        />
-      </label>
-      <button type="submit" className="btn btn-primary" disabled={busy}>
-        {uploading ? "Uploading CV…" : busy ? "Sending…" : "Submit application"}
+  const trigger =
+    status === "applied" ? (
+      <button type="button" className="btn btn-primary" disabled>
+        Applied ✓
       </button>
-      <p className="apply-note">One application per job · Your CV goes directly to the employer</p>
-    </form>
+    ) : (
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={loading || status === "checking"}
+        onClick={() => setOpen(true)}
+      >
+        Easy Apply
+      </button>
+    );
+
+  return (
+    <>
+      {trigger}
+      {open && (
+        <div className="modal-overlay" onClick={() => setOpen(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Apply for ${jobTitle}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <span className="apply-badge">Easy Apply</span>
+                <h2>Apply for {jobTitle}</h2>
+              </div>
+              <button type="button" className="modal-close" aria-label="Close" onClick={() => setOpen(false)}>
+                ×
+              </button>
+            </div>
+            <p className="modal-sub">
+              at {company} — your application goes straight to the employer. No external site.
+            </p>
+
+            {sent ? (
+              <div className="modal-body modal-success">
+                <div className="modal-check">✓</div>
+                <h3>Application sent</h3>
+                <p>
+                  {company} has your application and CV. They will reach out to{" "}
+                  <b>{email}</b> if they want to talk.
+                </p>
+                <button type="button" className="btn btn-primary modal-submit" onClick={() => setOpen(false)}>
+                  Done
+                </button>
+              </div>
+            ) : !user ? (
+              <div className="modal-body">
+                <p className="modal-login-text">
+                  Log in to apply on FreshHire — it takes a few seconds, and your CV is saved on
+                  your profile for the next job too.
+                </p>
+                <Link href={`/login?next=/job/posted-${postedJobId}`} className="btn btn-primary modal-submit">
+                  Log in to apply
+                </Link>
+              </div>
+            ) : (
+              <form className="modal-body" onSubmit={submit}>
+                <div className="modal-row">
+                  <label>
+                    <span>Your name</span>
+                    <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Aiman Uddin Siam" />
+                  </label>
+                  <label>
+                    <span>Email</span>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+                  </label>
+                </div>
+                <div className="modal-cv">
+                  <span className="modal-cv-title">CV (PDF)</span>
+                  {cvUrl && !cvFile ? (
+                    <span className="modal-cv-file">
+                      Using the CV on your profile.{" "}
+                      <a href={cvUrl} target="_blank" rel="noopener noreferrer">
+                        View CV
+                      </a>
+                    </span>
+                  ) : (
+                    <span className="modal-cv-file">
+                      Upload your CV as a PDF — the employer gets it with your application.
+                    </span>
+                  )}
+                  <div className="modal-file-row">
+                    <button type="button" className="btn btn-outline" onClick={() => fileRef.current?.click()}>
+                      {cvUrl && !cvFile ? "Replace CV" : "Choose PDF"}
+                    </button>
+                    <span className="modal-file-name">
+                      {cvFile ? cvFile.name : cvUrl && !cvFile ? "CV on file" : "No file chosen"}
+                    </span>
+                  </div>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="application/pdf"
+                    hidden
+                    onChange={(e) => setCvFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <label>
+                  <span>Message to the employer (optional)</span>
+                  <textarea
+                    rows={3}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Why are you a good fit?"
+                  />
+                </label>
+                <button type="submit" className="btn btn-primary modal-submit" disabled={busy}>
+                  {uploading ? "Uploading CV…" : busy ? "Sending…" : "Submit application"}
+                </button>
+                <p className="modal-note">One application per job · Your CV goes directly to the employer</p>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
