@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 // Admin-only: list pending employer-posted jobs (GET) and approve/reject (POST).
@@ -46,5 +47,10 @@ export async function POST(req: Request) {
   const status = body.action === "approve" ? "approved" : "rejected";
   const { error } = await admin.from("posted_jobs").update({ status }).eq("id", body.id);
   if (error) return NextResponse.json({ error: "Could not update job" }, { status: 500 });
+  // Approved jobs must appear on the home page immediately, not after the
+  // 1-hour page cache expires.
+  revalidatePath("/");
+  revalidatePath("/sitemap.xml");
+  revalidatePath(`/job/posted-${body.id}`);
   return NextResponse.json({ ok: true, status });
 }
