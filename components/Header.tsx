@@ -49,16 +49,26 @@ export default function Header() {
 
         {!loading &&
           (user ? (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm header-cta"
-              onClick={() => signOut()}
-              title={user.email ?? "Log out"}
-            >
-              <LogOut size={15} /> Log out
-            </button>
+            <>
+              <Link
+                href="/profile"
+                className="header-avatar"
+                title={user.email ?? "My profile"}
+                onClick={() => setOpen(false)}
+              >
+                {(user.email ?? "F")[0].toUpperCase()}
+              </Link>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm header-cta"
+                onClick={() => signOut()}
+                title={user.email ?? "Log out"}
+              >
+                <LogOut size={15} /> Log out
+              </button>
+            </>
           ) : (
-            <Link href="/login" className="btn btn-outline btn-sm header-cta">
+            <Link href="/login" className="btn btn-primary btn-sm header-cta">
               Log in
             </Link>
           ))}
@@ -80,6 +90,28 @@ export default function Header() {
             {l.label}
           </Link>
         ))}
+        {!loading &&
+          (user ? (
+            <>
+              <Link href="/profile" onClick={() => setOpen(false)}>
+                My profile
+              </Link>
+              <button
+                type="button"
+                className="mobile-auth-btn"
+                onClick={() => {
+                  setOpen(false);
+                  signOut();
+                }}
+              >
+                <LogOut size={15} /> Log out
+              </button>
+            </>
+          ) : (
+            <Link href="/login" className="mobile-login" onClick={() => setOpen(false)}>
+              Log in
+            </Link>
+          ))}
       </div>
     </header>
   );

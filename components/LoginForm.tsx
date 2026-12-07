@@ -18,14 +18,22 @@ export default function LoginForm() {
   const [error, setError] = useState("");
 
   if (user) {
+    const initial = (user.email ?? "F")[0].toUpperCase();
     return (
-      <div className="auth-box">
-        <p>
-          You are logged in as <b>{user.email}</b>.
-        </p>
-        <Link href="/saved" className="btn btn-primary">
-          See my saved jobs
-        </Link>
+      <div className="auth-inner auth-loggedin">
+        <span className="auth-avatar" aria-hidden="true">
+          {initial}
+        </span>
+        <h2>You are logged in</h2>
+        <p className="auth-sub">{user.email}</p>
+        <div className="auth-actions">
+          <Link href="/saved" className="btn btn-primary">
+            See my saved jobs
+          </Link>
+          <Link href="/profile" className="btn btn-outline">
+            My profile
+          </Link>
+        </div>
       </div>
     );
   }
@@ -76,7 +84,13 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="auth-box">
+    <div className="auth-inner">
+      <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+      <p className="auth-sub">
+        {mode === "login"
+          ? "Log in to save jobs and get alerts."
+          : "Free — takes less than a minute."}
+      </p>
       <button type="button" className="btn btn-outline google-btn" onClick={signInWithGoogle} disabled={busy}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
@@ -86,7 +100,7 @@ export default function LoginForm() {
         </svg>
         Continue with Google
       </button>
-      <div className="auth-divider">or use email</div>
+      <div className="auth-divider">or continue with email</div>
       <div className="auth-tabs">
         <button
           type="button"
@@ -128,7 +142,7 @@ export default function LoginForm() {
             autoComplete={mode === "login" ? "current-password" : "new-password"}
           />
         </label>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
           {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>
@@ -138,7 +152,7 @@ export default function LoginForm() {
 
       <p className="auth-note">
         New here? Use <b>Create account</b> — we will email you a confirmation
-        link. Already have an account? Use <b>Log in</b>.
+        link before you can log in.
       </p>
     </div>
   );
