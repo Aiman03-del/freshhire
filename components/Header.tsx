@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/", label: "Jobs" },
   { href: "/?type=Internship", label: "Internships" },
   { href: "/saved", label: "Saved" },
+  { href: "/alerts", label: "Job alerts" },
   { href: "/about", label: "About" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
