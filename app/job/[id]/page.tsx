@@ -103,13 +103,35 @@ export default async function JobDetailPage({ params }: { params: { id: string }
           rel="noopener noreferrer"
           className="btn btn-primary"
         >
-          Apply on {job.source} <ExternalLink size={16} />
+          {job.url.startsWith("mailto:") ? "Apply by email" : `Apply on ${job.source}`} <ExternalLink size={16} />
         </a>
         <Link href="/" className="btn btn-outline">
           Browse more jobs
         </Link>
         <SaveJobButton job={{ id: job.id, title: job.title, company: job.company, url: job.url }} />
       </div>
+
+      {job.companyLinks &&
+        (job.companyLinks.website || job.companyLinks.github || job.companyLinks.linkedin) && (
+          <div className="company-links">
+            <span>About {job.company}:</span>
+            {job.companyLinks.website && (
+              <a href={job.companyLinks.website} target="_blank" rel="noopener noreferrer">
+                Website
+              </a>
+            )}
+            {job.companyLinks.github && (
+              <a href={job.companyLinks.github} target="_blank" rel="noopener noreferrer">
+                GitHub
+              </a>
+            )}
+            {job.companyLinks.linkedin && (
+              <a href={job.companyLinks.linkedin} target="_blank" rel="noopener noreferrer">
+                LinkedIn
+              </a>
+            )}
+          </div>
+        )}
 
       <ShareButtons title={`${job.title} at ${job.company}`} url={`${SITE_URL}/job/${job.id}`} />
 

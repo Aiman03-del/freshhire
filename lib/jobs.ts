@@ -25,7 +25,7 @@ export type JobType =
 
 export interface Job {
   id: string;
-  source: "Arbeitnow" | "RemoteOK" | "Jobicy" | "Remotive";
+  source: "Arbeitnow" | "RemoteOK" | "Jobicy" | "Remotive" | "FreshHire";
   title: string;
   company: string;
   location: string;
@@ -38,6 +38,8 @@ export interface Job {
   descriptionHtml: string;
   excerpt: string;
   tags: string[];
+  /** Employer-posted jobs only: the company's public links. */
+  companyLinks?: { website?: string | null; github?: string | null; linkedin?: string | null };
 }
 
 export const SOURCES = [
@@ -389,10 +391,33 @@ export async function fetchAllJobs(): Promise<Job[]> {
   });
 
   unique.sort((a, b) => +new Date(b.postedAt) - +new Date(a.postedAt));
+
+  // Employer-posted jobs (approved by the admin) live in Supabase.
+  try {
+    const { fetchPostedJobs } = await import("./postedJobs");
+    const posted = await fetchPostedJobs();
+    for (const j of posted) {
+      if (!seenUrl.has(cleanUrl(j.url)) && !seenTitle.has(`${j.title.toLowerCase()}|${j.company.toLowerCase()}`)) {
+        unique.push(j);
+      }
+    }
+    unique.sort((a, b) => +new Date(b.postedAt) - +new Date(a.postedAt));
+  } catch {
+    // posted jobs are a bonus — the API feed still works without them
+  }
+
   return unique;
 }
 
 export async function getJobById(id: string): Promise<Job | null> {
+  if (id.startsWith("posted-")) {
+    try {
+      const { getPostedJobById } = await import("./postedJobs");
+      return await getPostedJobById(id.slice("posted-".length));
+    } catch {
+      return null;
+    }
+  }
   const jobs = await fetchAllJobs();
   return jobs.find((j) => j.id === id) ?? null;
 }
