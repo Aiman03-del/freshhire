@@ -1,0 +1,125 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Building2, Clock, ExternalLink, MapPin, Wallet } from "lucide-react";
+import JobCard from "@/components/JobCard";
+import { fetchAllJobs, getJobById, sanitizeHtml, timeAgo } from "@/lib/jobs";
+import { SITE_URL } from "@/lib/site";
+
+export const revalidate = 3600;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { id: string };
+}): Promise<Metadata> {
+  const job = await getJobById(params.id);
+  if (!job) return { title: "Job not found — FreshHire" };
+  const title = `${job.title} at ${job.company} — FreshHire`;
+  const description = `${job.title} at ${job.company} (${job.location}, ${job.type}). Fresher-friendly junior job, worldwide. Apply on the original posting.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `${SITE_URL}/job/${job.id}` },
+    openGraph: { title, description, url: `${SITE_URL}/job/${job.id}`, type: "article" },
+  };
+}
+
+export default async function JobDetailPage({ params }: { params: { id: string } }) {
+  const job = await getJobById(params.id);
+  if (!job) notFound();
+
+  const all = await fetchAllJobs();
+  const more = all
+    .filter((j) => j.id !== job.id && (j.category === job.category || j.type === job.type))
+    .slice(0, 4);
+
+  return (
+    <div className="container job-detail">
+      <Link href="/" className="back-link">
+        <ArrowLeft size={15} /> Back to all jobs
+      </Link>
+
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+        <span className="badge-fresher">Fresher Friendly</span>
+        {job.remote && <span className="badge-remote">Remote</span>}
+        <span className="tag">{job.category}</span>
+      </div>
+
+      <h1>{job.title}</h1>
+      <div className="detail-company">{job.company}</div>
+
+      <div className="job-meta" style={{ marginTop: 14 }}>
+        <span>
+          <MapPin size={14} /> {job.location}
+        </span>
+        <span>
+          <Building2 size={14} /> {job.type}
+        </span>
+        <span>
+          <Clock size={14} /> Posted {timeAgo(job.postedAt)}
+        </span>
+        <span>via {job.source}</span>
+      </div>
+
+      {job.salary && (
+        <div className="job-salary">
+          <Wallet size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+          {job.salary}
+        </div>
+      )}
+
+      <div className="detail-actions">
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-primary"
+        >
+          Apply on {job.source} <ExternalLink size={16} />
+        </a>
+        <Link href="/" className="btn btn-outline">
+          Browse more jobs
+        </Link>
+      </div>
+
+      <div className="detail-box">
+        <h2>About this job</h2>
+        {job.descriptionHtml ? (
+          <div
+            className="job-description"
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(job.descriptionHtml) }}
+          />
+        ) : (
+          <p className="job-description">{job.excerpt}</p>
+        )}
+        <p className="source-note">
+          This description comes from the original posting on {job.source}. Job
+          details may change on the source site — always check the original
+          posting before applying.
+        </p>
+      </div>
+
+      {job.tags.length > 0 && (
+        <div className="job-tags" style={{ marginTop: 16 }}>
+          {job.tags.map((t) => (
+            <span key={t} className="tag">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {more.length > 0 && (
+        <>
+          <h2 style={{ margin: "36px 0 4px", fontSize: 20 }}>More fresher-friendly jobs</h2>
+          <div className="job-list">
+            {more.map((j) => (
+              <JobCard key={j.id} job={j} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
