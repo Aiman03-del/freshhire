@@ -6,22 +6,27 @@ import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
-const LINKS = [
+const PUBLIC_LINKS = [
   { href: "/", label: "Jobs" },
   { href: "/?type=Internship", label: "Internships" },
-  { href: "/saved", label: "Saved" },
-  { href: "/alerts", label: "Job alerts" },
-  { href: "/profile", label: "Profile" },
   { href: "/post-a-job", label: "Post a job" },
   { href: "/about", label: "About" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact" },
 ];
 
+// Shown only after log in — these pages need an account.
+const AUTH_LINKS = [
+  { href: "/saved", label: "Saved" },
+  { href: "/alerts", label: "Job alerts" },
+  { href: "/profile", label: "Profile" },
+];
+
 export default function Header() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
+  const links = user ? [...PUBLIC_LINKS, ...AUTH_LINKS] : PUBLIC_LINKS;
 
   return (
     <header className="site-header">
@@ -34,7 +39,7 @@ export default function Header() {
         </Link>
 
         <nav className="main-nav" aria-label="Main">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <Link
               key={l.href + l.label}
               href={l.href}
@@ -85,7 +90,7 @@ export default function Header() {
       </div>
 
       <div className={`mobile-menu ${open ? "open" : ""}`}>
-        {LINKS.map((l) => (
+        {links.map((l) => (
           <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)}>
             {l.label}
           </Link>

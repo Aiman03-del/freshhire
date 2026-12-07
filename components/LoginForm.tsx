@@ -1,21 +1,34 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
 import { SITE_URL } from "@/lib/site";
 
+// Only allow in-site redirects after log in.
+function safeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
 export default function LoginForm() {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  // Already logged in and came from a protected page → go straight there.
+  useEffect(() => {
+    if (user && next) router.replace(next);
+  }, [user, next, router]);
 
   if (user) {
     const initial = (user.email ?? "F")[0].toUpperCase();
@@ -58,7 +71,7 @@ export default function LoginForm() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.push("/saved");
+        router.push(next ?? "/saved");
         router.refresh();
       }
     } catch (err) {
@@ -74,7 +87,9 @@ export default function LoginForm() {
     try {
       const { error } = await getSupabase().auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${SITE_URL}/login` },
+        options: {
+          redirectTo: `${SITE_URL}/login${next ? `?next=${encodeURIComponent(next)}` : ""}`,
+        },
       });
       if (error) throw error;
     } catch (err) {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminJobs from "@/components/AdminJobs";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "Review jobs — FreshHire admin",
@@ -14,7 +15,9 @@ export default function AdminPage() {
         Employer-posted jobs waiting for your approval. Approved jobs go live
         on FreshHire immediately.
       </p>
-      <AdminJobs />
+      <RequireAuth>
+        <AdminJobs />
+      </RequireAuth>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AlertForm from "@/components/AlertForm";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "Job alerts — FreshHire",
@@ -14,7 +15,9 @@ export default function AlertsPage() {
         Get one email a day when new fresher-friendly jobs appear — only the
         ones matching your keywords. Free, and you can turn it off anytime.
       </p>
-      <AlertForm />
+      <RequireAuth>
+        <AlertForm />
+      </RequireAuth>
     </div>
   );
 }

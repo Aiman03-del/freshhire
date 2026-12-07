@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SavedJobsList from "@/components/SavedJobsList";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "My saved jobs — FreshHire",
@@ -14,7 +15,9 @@ export default function SavedPage() {
         Jobs you saved while logged in. Apply on the original posting — links
         always go to the source site.
       </p>
-      <SavedJobsList />
+      <RequireAuth>
+        <SavedJobsList />
+      </RequireAuth>
     </div>
   );
 }

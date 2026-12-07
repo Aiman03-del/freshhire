@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Bell, Bookmark, Briefcase } from "lucide-react";
 import LoginForm from "@/components/LoginForm";
 
@@ -43,7 +44,9 @@ export default function LoginPage() {
           <p className="auth-side-foot">Free forever — no fees, no spam.</p>
         </aside>
         <div className="auth-main">
-          <LoginForm />
+          <Suspense>
+            <LoginForm />
+          </Suspense>
         </div>
       </div>
     </div>

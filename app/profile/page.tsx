@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ProfileForm from "@/components/ProfileForm";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "My profile — FreshHire",
@@ -14,7 +15,9 @@ export default function ProfilePage() {
         Set up your profile so employers can see who you are — photo, headline,
         skills and your CV.
       </p>
-      <ProfileForm />
+      <RequireAuth>
+        <ProfileForm />
+      </RequireAuth>
     </div>
   );
 }

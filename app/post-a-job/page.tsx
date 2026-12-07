@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PostJobForm from "@/components/PostJobForm";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "Post a job — FreshHire",
@@ -15,7 +16,9 @@ export default function PostJobPage() {
         Log in with your company account, fill in the job, and it goes live
         once approved.
       </p>
-      <PostJobForm />
+      <RequireAuth>
+        <PostJobForm />
+      </RequireAuth>
     </div>
   );
 }
