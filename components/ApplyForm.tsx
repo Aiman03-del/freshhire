@@ -90,9 +90,13 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
   if (!user) {
     return (
       <div className="apply-box">
-        <h2>Easy Apply</h2>
+        <div className="apply-head">
+          <span className="apply-badge">Easy Apply</span>
+          <h2>Apply for {jobTitle}</h2>
+        </div>
         <p>
-          Apply for {jobTitle} at {company} right here on FreshHire — no external site, no email app.
+          Apply right here on FreshHire — your application goes straight to {company}, no external
+          site, no email app.
         </p>
         <Link href={`/login?next=/job/posted-${postedJobId}`} className="btn btn-primary">
           Log in to apply
@@ -104,7 +108,10 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
   if (status === "applied") {
     return (
       <div className="apply-box">
-        <h2>Applied ✓</h2>
+        <div className="apply-head">
+          <span className="apply-badge applied">Applied ✓</span>
+          <h2>Application sent</h2>
+        </div>
         <p>
           You already applied for {jobTitle} at {company}. The employer has your application.
         </p>
@@ -159,31 +166,40 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
 
   return (
     <form className="apply-box" onSubmit={submit}>
-      <h2>Easy Apply</h2>
+      <div className="apply-head">
+        <span className="apply-badge">Easy Apply</span>
+        <h2>Apply for {jobTitle}</h2>
+      </div>
       <p>
-        Apply for {jobTitle} at {company} right here — your application goes straight to the employer.
+        Apply right here — your application goes straight to {company}. No external site, no email
+        app needed.
       </p>
-      <label>
-        <span>Your name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
-      </label>
-      <label>
-        <span>Email</span>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </label>
-      <label>
-        <span>CV (PDF)</span>
-        {cvUrl && !cvFile && (
-          <span style={{ fontSize: 14, color: "var(--muted)", display: "block", marginBottom: 8 }}>
+      <div className="apply-row">
+        <label>
+          <span>Your name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} required />
+        </label>
+        <label>
+          <span>Email</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </label>
+      </div>
+      <div className="apply-cv">
+        <span className="apply-cv-title">CV (PDF)</span>
+        {cvUrl && !cvFile ? (
+          <span className="apply-cv-file">
             Using the CV on your profile.{" "}
             <a href={cvUrl} target="_blank" rel="noopener noreferrer">
               View CV
             </a>{" "}
             — or pick a different file below.
           </span>
+        ) : (
+          <span className="apply-cv-file">Upload your CV as a PDF — the employer gets it with your application.</span>
         )}
         <input type="file" accept="application/pdf" onChange={(e) => setCvFile(e.target.files?.[0] ?? null)} />
-      </label>
+        {cvFile && <span className="apply-cv-picked">Selected: {cvFile.name}</span>}
+      </div>
       <label>
         <span>Message to the employer (optional)</span>
         <textarea
@@ -196,6 +212,7 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
       <button type="submit" className="btn btn-primary" disabled={busy}>
         {uploading ? "Uploading CV…" : busy ? "Sending…" : "Submit application"}
       </button>
+      <p className="apply-note">One application per job · Your CV goes directly to the employer</p>
     </form>
   );
 }
