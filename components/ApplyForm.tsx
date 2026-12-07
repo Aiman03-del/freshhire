@@ -211,11 +211,11 @@ export default function ApplyForm({ postedJobId, jobTitle, company }: Props) {
                 <div className="modal-row">
                   <label>
                     <span>Your name</span>
-                    <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Aiman Uddin Siam" />
+                    <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Aiman Uddin Siam" spellCheck={false} />
                   </label>
                   <label>
                     <span>Email</span>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" spellCheck={false} />
                   </label>
                 </div>
                 <div className="modal-cv">
