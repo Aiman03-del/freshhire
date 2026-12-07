@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Clock, ExternalLink, MapPin, Wallet } from "lucide-react";
 import JobCard from "@/components/JobCard";
 import { fetchAllJobs, getJobById, sanitizeHtml, timeAgo } from "@/lib/jobs";
+import { buildJobPostingJsonLd } from "@/lib/jsonld";
 import { SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -53,8 +54,13 @@ export default async function JobDetailPage({ params }: { params: { id: string }
     .filter((j) => j.id !== job.id && (j.category === job.category || j.type === job.type))
     .slice(0, 4);
 
+  // schema.org JobPosting JSON-LD (Google for Jobs). The "<" escape keeps a
+  // "</script>" inside a job description from breaking out of the tag.
+  const jsonLd = JSON.stringify(buildJobPostingJsonLd(job)).replace(/</g, "\\u003c");
+
   return (
     <div className="container job-detail">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <Link href="/" className="back-link">
         <ArrowLeft size={15} /> Back to all jobs
       </Link>
