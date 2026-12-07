@@ -58,7 +58,12 @@ export default function AlertForm() {
     setMessage("Unsubscribed. You will not get job alert emails.");
   }
 
-  if (loading || !loaded) return <p>Loading…</p>;
+  if (loading || !loaded)
+    return (
+      <div className="loading-wrap" role="status" aria-label="Loading">
+        <span className="spinner" />
+      </div>
+    );
 
   if (!user) {
     return (

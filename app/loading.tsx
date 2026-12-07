@@ -1,7 +1,7 @@
 export default function Loading() {
   return (
-    <div className="container" style={{ padding: "64px 16px", textAlign: "center", color: "#64748b" }}>
-      Loading jobs…
+    <div className="loading-wrap" role="status" aria-label="Loading jobs">
+      <span className="spinner" />
     </div>
   );
 }

@@ -806,3 +806,23 @@ button {
 .saved-row h2 a {
   color: var(--ink);
 }
+
+/* Loading spinner (replaces the "Loading jobs…" text) */
+.loading-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 64px 16px;
+}
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

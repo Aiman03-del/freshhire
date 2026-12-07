@@ -33,7 +33,12 @@ export default function SavedJobsList() {
     await getSupabase().from("saved_jobs").delete().eq("id", id);
   }
 
-  if (loading || !loaded) return <p>Loading…</p>;
+  if (loading || !loaded)
+    return (
+      <div className="loading-wrap" role="status" aria-label="Loading saved jobs">
+        <span className="spinner" />
+      </div>
+    );
 
   if (!user) {
     return (
