@@ -40,6 +40,7 @@ export const metadata: Metadata = {
       "Only fresher-friendly jobs: junior remote roles and internships, worldwide. No '5 years of experience required'.",
     url: SITE_URL + "/",
     siteName: "FreshHire",
+    locale: "en_US",
     type: "website",
     images: [OG_IMAGE],
   },
@@ -48,14 +49,44 @@ export const metadata: Metadata = {
     title: "FreshHire — Junior Remote Jobs & Internships for Freshers",
     description:
       "Only fresher-friendly jobs: junior remote roles and internships, worldwide.",
-    images: ["/og.png"],
+    images: [{ url: "/og.png", alt: "FreshHire — Your first job starts here." }],
   },
+  robots: { index: true, follow: true },
+};
+
+const SITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": SITE_URL + "/#organization",
+      name: "FreshHire",
+      url: SITE_URL + "/",
+      logo: SITE_URL + "/logo.png",
+      description:
+        "A job board only for freshers: junior remote jobs and internships, worldwide.",
+    },
+    {
+      "@type": "WebSite",
+      "@id": SITE_URL + "/#website",
+      name: "FreshHire",
+      url: SITE_URL + "/",
+      inLanguage: "en",
+      publisher: { "@id": SITE_URL + "/#organization" },
+    },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(SITE_JSON_LD).replace(/</g, "\\u003c"),
+          }}
+        />
         <link rel="manifest" href="/manifest.webmanifest" />
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-C2MLB5KHNW"

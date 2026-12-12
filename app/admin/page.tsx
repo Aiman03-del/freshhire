@@ -5,6 +5,7 @@ import RequireAuth from "@/components/RequireAuth";
 export const metadata: Metadata = {
   title: "Review jobs — FreshHire admin",
   description: "Approve or reject employer-posted jobs.",
+  robots: { index: false, follow: false },
 };
 
 export default function AdminPage() {

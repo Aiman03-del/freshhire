@@ -5,6 +5,7 @@ import RequireAuth from "@/components/RequireAuth";
 export const metadata: Metadata = {
   title: "My saved jobs — FreshHire",
   description: "Jobs you saved on FreshHire.",
+  robots: { index: false, follow: false },
 };
 
 export default function SavedPage() {

@@ -5,6 +5,7 @@ import RequireAuth from "@/components/RequireAuth";
 export const metadata: Metadata = {
   title: "Job alerts — FreshHire",
   description: "Get an email when new fresher-friendly jobs appear on FreshHire.",
+  robots: { index: false, follow: false },
 };
 
 export default function AlertsPage() {

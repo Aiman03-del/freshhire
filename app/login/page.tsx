@@ -6,6 +6,7 @@ import LoginForm from "@/components/LoginForm";
 export const metadata: Metadata = {
   title: "Log in — FreshHire",
   description: "Log in to FreshHire to save fresher-friendly jobs and get job alerts.",
+  robots: { index: false, follow: false },
 };
 
 const PERKS = [
